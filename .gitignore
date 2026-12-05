@@ -5,3 +5,6 @@ dist/
 build/
 *.log
 electronicimage/
+backend-java/out/
+backend-java/data.json
+/data.json

@@ -157,6 +157,9 @@
         .prod-price { font-size: 1.2rem; font-weight: 800; color: var(--light-text-main); }
         .add-btn { width: 40px; height: 40px; border-radius: 50%; background: #F1F5F9; border: none; display: grid; place-items: center; cursor: pointer; transition: all .3s var(--e); color: var(--light-text-main); font-size: 1.3rem; font-weight: 700; }
         .add-btn:hover { background: var(--light-text-main); color: #fff; transform: scale(1.1); }
+        #home-product-grid .prod-img { aspect-ratio: 4 / 5; min-height: 260px; padding: 20px; }
+        #home-product-grid .prod-card { border-radius: 26px; }
+        #home-product-grid .prod-info { padding: 22px 24px 24px; }
 
         /* Services */
         .services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 28px; }
@@ -387,6 +390,24 @@
         .pay-line { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); font-size:.92rem; }
         .pay-line:last-child { border-bottom:none; padding-bottom:0; }
         .pay-line span { color:var(--text-muted); }
+        .checkout-modal { max-width:660px; background:linear-gradient(180deg,#0f172a,#0b1220); border:1px solid rgba(59,130,246,.28); border-radius:24px; padding:0; min-height:560px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 40px 100px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.04) inset; }
+        .checkout-modal > h2 { margin:0; padding:22px 26px; font-size:1.25rem; letter-spacing:-.01em; color:#fff; background:linear-gradient(135deg,#111c33,#0f172a); border-bottom:1px solid rgba(59,130,246,.2); display:flex; align-items:center; gap:10px; }
+        .checkout-modal #ck-step-label { margin:0; padding:14px 26px 0; color:#94a3b8; font-size:.86rem; }
+        .checkout-modal #ck-body { padding:20px 26px 10px; min-height:0; flex:1; overflow-y:auto; }
+        .checkout-modal .ck-steps { margin-bottom:18px; }
+        .checkout-modal .ck-sec { background:rgba(59,130,246,.1); border:1px solid rgba(59,130,246,.28); color:#bfdbfe; border-radius:12px; }
+        .checkout-modal .pay-details { background:rgba(15,23,42,.72); border:1px solid rgba(59,130,246,.16); border-radius:16px; }
+        .checkout-modal .pay-opt { background:rgba(15,23,42,.55); border-radius:14px; }
+        .checkout-modal .ck-actions { position:sticky; bottom:0; background:linear-gradient(180deg,rgba(11,18,32,0),#0b1220 35%); padding:14px 0 4px; margin-top:16px; }
+        .checkout-modal .modal-close { color:#cbd5e1; background:rgba(255,255,255,.06); border-radius:50%; width:34px; height:34px; display:grid; place-items:center; top:18px; right:18px; z-index:3; }
+        .checkout-modal .modal-close:hover { background:rgba(255,255,255,.14); color:#fff; }
+        .checkout-footer { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:16px 26px 22px; border-top:1px solid rgba(59,130,246,.18); background:rgba(10,16,30,.85); }
+        .ck-foot-card { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:5px; }
+        .ck-foot-card strong { color:#e2e8f0; font-size:.8rem; }
+        .ck-foot-card span { color:#94a3b8; font-size:.72rem; line-height:1.55; }
+        .ck-foot-card b { color:#bfdbfe; }
+        .delivery-sec { background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.22); border-radius:14px; padding:14px; color:#b7f7d8; font-size:.84rem; line-height:1.6; margin:16px 0; }
+        @media (max-width:640px){ .checkout-footer { grid-template-columns:1fr; } .checkout-modal { min-height:0; max-height:94vh; } .checkout-modal #ck-body { padding:16px 18px 8px; } .checkout-modal > h2 { padding:18px 20px; } .checkout-modal #ck-step-label { padding:12px 20px 0; } }
         .status-badge.danger { background: rgba(239,68,68,.15); color: #f87171; }
         .dash-table select, .dash-table button.mini { background: var(--bg-dark); color: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
         .dash-table button.mini:hover { border-color: var(--primary); }
@@ -903,25 +924,23 @@ body:not(.portal) .cartbtn,.rt .btn{white-space:nowrap}
 </div>
 
 <div class="modal-overlay" id="modal-checkout">
-    <div class="modal-content" style="max-width:600px;background:#0b0e14;border:none;min-height:500px;overflow-y:auto">
+    <div class="modal-content checkout-modal">
         <button class="modal-close" aria-label="Close" onclick="closeModal('checkout')">&times;</button>
-        <h2 style="color:#fff;background:#1a1e2e;padding:12px 20px;border-bottom:1px solid #2d3344">Secure Checkout 🔒</h2>
-        <p id="ck-step-label" style="margin:8px 0;color:#8892b0;font-size:.88rem">Step 1 of 3 · Confirm your order</p>
-        <div id="ck-body" style="padding:24px;min-height:420px;overflow:auto"></div>
-        <div style="padding:16px 24px;background:#1a1e2e;border-top:1px solid #2d3344;color:#8892b0;font-size:.82rem">
-            <div style="margin-bottom:12px">
-                <strong>📦 Delivery</strong><br>
-                Free delivery in Kigali after payment verification. Orders typically delivered within 24-48 hours. Track your order in your dashboard.
+        <h2>🔒 Secure Checkout</h2>
+        <p id="ck-step-label">Step 1 of 4 · Confirm your order</p>
+        <div id="ck-body"></div>
+        <div class="checkout-footer">
+            <div class="ck-foot-card">
+                <strong>📦 Delivery</strong>
+                <span>Free delivery in Kigali after payment verification. Orders typically arrive within 24–48 hours. Track progress in your dashboard.</span>
             </div>
-            <div style="margin-bottom:12px">
-                <strong>🔒 Security</strong><br>
-                All payments are processed through verified Rwandan mobile money platforms. Your order reference and confirmation phone are never shared. Passwords are hashed with PBKDF2 (150,000 rounds). Sessions auto-logout after 15 min inactivity.
+            <div class="ck-foot-card">
+                <strong>🔒 Security</strong>
+                <span>Verified Rwandan mobile-money platforms only. Your order reference and phone are never shared. Passwords use PBKDF2 (150,000 rounds); sessions auto-logout after 15 min.</span>
             </div>
-            <div style="margin-bottom:12px">
-                <strong>💳 Payment Methods</strong><br>
-                MTN MoMo: Dial *182*8*1# with Merchant Code BARAKA-MOMO-8842<br>
-                Airtel Money: Dial *182* or use the app, pay to +250 733 123 456<br>
-                Cash on pickup: Pay at Baraka Shop counter in Kigali (Mon-Sat 8:00-19:00)
+            <div class="ck-foot-card">
+                <strong>💳 Payment Methods</strong>
+                <span>MTN MoMo code <b>BARAKA-MOMO-8842</b> · Airtel Money <b>+250 733 123 456</b> · Cash at the Baraka Shop counter (Mon–Sat, 8:00–19:00).</span>
             </div>
         </div>
     </div>
