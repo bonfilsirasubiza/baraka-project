@@ -7,15 +7,55 @@ test.describe("customer storefront", () => {
     const mock = await installMockApi(page);
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { name: "Shop by category" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Phones and everyday electronics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Help with the paperwork, without fixed prices" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Featured products" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What customers say" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Frequently asked questions" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next slide" })).toBeVisible();
+    await expect(page.getByText("1,250+")).toBeVisible();
     await expect(page.getByRole("link", { name: "Tecno Spark 20 smartphone" }).first()).toBeVisible();
     await expect(page.getByText("RWF 165,000").first()).toBeVisible();
     await expect(page.getByText("Genuine products")).toBeVisible();
+    await expect(page.getByText("Price depends on the service you need").first()).toBeVisible();
+    await expect(page.getByText("Why choose Baraka")).toBeVisible();
 
     await page.getByRole("link", { name: "Shop now" }).click();
     await expect(page).toHaveURL(/\/shop$/);
     await expect(page.getByRole("heading", { name: "Shop electronics" })).toBeVisible();
+    expect(mock.unhandled).toEqual([]);
+  });
+
+  test("home is calm and clean and the theme toggle switches to dark", async ({ page }) => {
+    const mock = await installMockApi(page);
+    await page.addInitScript(() => { try { localStorage.setItem("baraka.theme", "light"); } catch { /* private mode */ } });
+    await page.goto("/");
+
+    // The calm home has no flash-sale banner; the hero slideshow and services carry the page.
+    await expect(page.getByRole("heading", { name: "Phones and everyday electronics" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Our services" }).first()).toBeVisible();
+    await expect(page.getByText("Price depends on the service you need").first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+    await page.getByRole("button", { name: /Switch to dark/ }).first().click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(mock.unhandled).toEqual([]);
+  });
+
+  test("quick view modal opens and closes", async ({ page }) => {
+    const mock = await installMockApi(page);
+    await page.goto("/shop");
+
+    const card = page.locator("article").first();
+    await card.hover();
+    await card.getByRole("button", { name: "Quick view" }).click();
+
+    // Regression guard: the overlay must stay open (a native dialog close race used to shut it at once).
+    const dlg = page.getByRole("dialog", { name: "Quick view" });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole("button", { name: "Add to cart" })).toBeVisible();
+    await dlg.getByRole("button", { name: "Close" }).click();
+    await expect(dlg).toBeHidden();
     expect(mock.unhandled).toEqual([]);
   });
 
@@ -29,7 +69,7 @@ test.describe("customer storefront", () => {
     // Sort by price: low to high -> URL, API request and card order change.
     await page.getByLabel("Sort products").selectOption("price_asc");
     await expect(page).toHaveURL(/sort=price_asc/);
-    await expect(page.locator("main article").first()).toContainText("JBL Flip 6 speaker");
+    await expect(page.locator("main article").first()).toContainText("Oraimo 10000mAh power bank");
     expect(mock.productRequests.at(-1).sort).toBe("price_asc");
 
     // Filter by category -> counting text and products update.
@@ -38,16 +78,16 @@ test.describe("customer storefront", () => {
     await expect(page).toHaveURL(/category=1/);
     await expect(page.getByRole("radio", { name: "Smartphones" })).toBeChecked();
     await expect(page.getByText("Showing 1 of 1 product")).toBeVisible();
-    await expect(page.getByRole("link", { name: "HP ProBook 450 laptop" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Oraimo 10000mAh power bank" })).toHaveCount(0);
 
     // Clear filters -> full list returns.
     await page.getByRole("button", { name: "Clear all" }).first().click();
     await expect(page.getByText("Showing 3 of 3 products")).toBeVisible();
 
     // Open a product detail page.
-    await page.getByRole("link", { name: "JBL Flip 6 speaker" }).first().click();
+    await page.getByRole("link", { name: "Sony rechargeable radio" }).first().click();
     await expect(page).toHaveURL(/\/product\/3$/);
-    await expect(page.getByRole("heading", { name: "JBL Flip 6 speaker", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sony rechargeable radio", level: 1 })).toBeVisible();
     await expect(page.getByText("RWF 85,000").first()).toBeVisible();
     expect(mock.unhandled).toEqual([]);
   });

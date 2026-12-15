@@ -1,70 +1,49 @@
-/**
- * BARAKA RWANDA design tokens. Every colour reads a CSS variable from
- * src/index.css, so light and dark themes swap without touching components.
- * See DESIGN_SYSTEM.md for the full reference.
- */
-const token = (name) => `rgb(var(${name}) / <alpha-value>)`;
-
+/** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
-  darkMode: ["class", '[data-theme="dark"]'],
   theme: {
     extend: {
-      colors: {
-        navy: { DEFAULT: token("--c-navy"), 800: token("--c-navy-2"), 900: token("--c-navy") },
-        brand: { DEFAULT: token("--c-blue"), dark: token("--c-blue-dark"), soft: token("--c-blue-soft") },
-        accent: token("--c-cyan"),
-        cyan: { accent: token("--c-cyan") },
-        surface: token("--c-bg"),
-        card: token("--c-card"),
-        elevated: token("--c-elevated"),
-        ink: { DEFAULT: token("--c-text"), muted: token("--c-muted") },
-        line: token("--c-border"),
-        success: token("--c-success"),
-        warning: token("--c-warning"),
-        danger: token("--c-danger"),
-        promo: token("--c-promo"),
-      },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', "Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
       },
-      fontSize: {
-        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
+      colors: {
+        /* Calm white/gray system. Category names kept for compatibility. */
+        ink: "rgb(var(--c-text) / <alpha-value>)",
+        "ink-muted": "rgb(var(--c-muted) / <alpha-value>)",
+        surface: "rgb(var(--c-bg) / <alpha-value>)",
+        card: "rgb(var(--c-card) / <alpha-value>)",
+        elevated: "rgb(var(--c-elevated) / <alpha-value>)",
+        line: "rgb(var(--c-border) / <alpha-value>)",
+        navy: "rgb(var(--c-text) / <alpha-value>)",
+        panel: "rgb(var(--c-bg) / <alpha-value>)",
+        brand: "rgb(var(--c-accent) / <alpha-value>)",
+        "brand-dark": "rgb(var(--c-accent) / <alpha-value>)",
+        accent: "rgb(var(--c-accent) / <alpha-value>)",
+        gold: "rgb(var(--c-text) / <alpha-value>)",
+        success: "rgb(var(--c-success) / <alpha-value>)",
+        warning: "rgb(var(--c-warning) / <alpha-value>)",
+        danger: "rgb(var(--c-danger) / <alpha-value>)",
+        promo: "rgb(var(--c-promo) / <alpha-value>)",
       },
-      borderRadius: {
-        control: "0.5rem",
-        card: "0.875rem",
-        modal: "1.25rem",
-      },
+      fontSize: { "2xs": ["0.6875rem", { lineHeight: "1rem" }] },
+      borderRadius: { control: "0.625rem", card: "0.75rem", modal: "1rem" },
       boxShadow: {
-        e1: "0 1px 2px rgb(16 26 43 / 0.05), 0 4px 14px -8px rgb(16 26 43 / 0.12)",
-        e2: "0 2px 6px rgb(16 26 43 / 0.06), 0 18px 36px -16px rgb(16 26 43 / 0.22)",
-        e3: "0 8px 18px rgb(16 26 43 / 0.10), 0 32px 64px -24px rgb(16 26 43 / 0.32)",
-        card: "0 1px 2px rgb(16 26 43 / 0.05), 0 4px 14px -8px rgb(16 26 43 / 0.12)",
-        lift: "0 2px 6px rgb(16 26 43 / 0.06), 0 18px 36px -16px rgb(16 26 43 / 0.22)",
-        glow: "0 12px 28px -12px rgb(25 200 232 / 0.55)",
+        e1: "0 1px 2px rgb(17 17 17 / .06)",
+        e2: "0 4px 16px rgb(17 17 17 / .08)",
+        e3: "0 12px 32px rgb(17 17 17 / .12)",
       },
-      zIndex: {
-        header: "40",
-        dropdown: "50",
-        drawer: "60",
-        modal: "70",
-        toast: "80",
-      },
-      maxWidth: {
-        page: "80rem",
-      },
+      maxWidth: { page: "78rem" },
+      textColor: { mute: "rgb(var(--c-muted) / <alpha-value>)" },
       keyframes: {
-        enter: { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } },
-        shimmer: { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
-        float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-8px)" } },
-        pop: { from: { opacity: 0, transform: "scale(.96)" }, to: { opacity: 1, transform: "scale(1)" } },
+        fadeUp: { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "translateY(0)" } },
+        shimmer: { "0%": { backgroundPosition: "200% 0" }, "100%": { backgroundPosition: "-200% 0" } },
+        scaleIn: { from: { opacity: 0, transform: "scale(.97)" }, to: { opacity: 1, transform: "scale(1)" } },
       },
       animation: {
-        enter: "enter .35s ease-out both",
-        shimmer: "shimmer 1.6s linear infinite",
-        float: "float 6s ease-in-out infinite",
-        pop: "pop .2s ease-out both",
+        fadeUp: "fadeUp .35s cubic-bezier(.22,1,.36,1) both",
+        shimmer: "shimmer 1.4s linear infinite",
+        scaleIn: "scaleIn .25s cubic-bezier(.22,1,.36,1) both",
       },
     },
   },

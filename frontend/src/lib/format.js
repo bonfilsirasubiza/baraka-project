@@ -8,6 +8,12 @@ export const words = (v) => NAMES[v] ?? String(v ?? "").replace(/_/g, " ").repla
 export const PHONE = /^\+2507[0-9]{8}$/;
 export const initials = (name) => String(name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "B";
 export const percentOff = (price, discount) => (discount != null && Number(price) > 0 ? Math.round((1 - Number(discount) / Number(price)) * 100) : 0);
+/** Plain description of an automatic promotion (from GET /public/store). */
+export const promoText = (pr) => {
+  if (!pr) return "";
+  const base = pr.kind === "PERCENT" ? `${Number(pr.value)}% off` : pr.kind === "FIXED" ? `${money(pr.value)} off` : "Buy one, get one free";
+  return Number(pr.minOrder) > 0 ? `${base} on orders from ${money(pr.minOrder)}` : base;
+};
 export const stockLabel = (available) => {
   const n = Number(available ?? 0);
   if (n < 1) return { text: "Out of stock", tone: "danger", inStock: false };

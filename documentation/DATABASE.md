@@ -5,7 +5,7 @@ PostgreSQL 16, managed by Flyway. **Never edit an applied migration**: add a new
 - V1__schema.sql: 52 tables. Money is `numeric` (RWF whole francs). Check constraints prevent negative stock, invalid phones (`^\+2507[0-9]{8}$`), and bad statuses.
 - V2__business_rules.sql: immutable `stock_movements` and `audit_logs`; `apply_movement` (ledger to balance, weighted average cost); `place_order`, `confirm_order`, `cancel_order`, `expire_reservations`, `settle_payment`, `apply_payment_event`, `return_order_items`, `approve_refund`, `delivery_action`, `receive_purchase`, `decide_transfer`, `finance_summary`; order status guard trigger; low-stock notification trigger.
 - V3__reference_data.sql: permissions, 13 roles and their mappings, system settings, 26 categories.
-- Demo data: `database/seed-data/R__demo_seed.sql`, loaded only with the `dev` profile. Eight products named DEMO, two warehouses, three delivery zones, five digital services, coupon KARIBU. No demo customers, orders, campaigns or analytics exist.
+- Demo data: `database/seed-data/R__demo_seed.sql`, loaded only with the `dev` profile. Eight products named DEMO, two warehouses, three delivery zones, five digital services, coupon KARIBU, and two live automatic flash-sale offers (10% and 5% off) so the storefront countdown is real data. No demo customers, orders or analytics exist.
 
 ERD: database/erd/ERD.md (generated; rerun `python scripts/gen_erd.py` after schema changes).
 

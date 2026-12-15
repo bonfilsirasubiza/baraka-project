@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
-import { ArrowDownUp, Filter, Grid2X2, Heart, List, SearchX, ShoppingCart, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownUp, Filter, Grid2X2, Heart, List, SearchX, ShoppingCart, SlidersHorizontal, Trash2, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useApi } from "../lib/api";
 import { catalogApi } from "../services";
-import { money, stockLabel } from "../lib/format";
+import { money, promoText, stockLabel } from "../lib/format";
+import { Countdown, FlashSaleStrip, timedPromotions } from "../components/FlashSale";
 import { useCompare } from "../lib/client";
 import { cn } from "../lib/cn";
 import { Badge, Breadcrumbs, Chip, Drawer, Empty, GridSkeleton, PageHeader, Pager, Query, Skeleton } from "../components/ui";
@@ -14,7 +15,7 @@ import { ProductImage, RatingStars } from "../components/ProductImage";
 import { useWishlistToggle } from "../lib/wishlist";
 
 const SORTS = [
-  ["new", "Newest first"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["name", "Name: A to Z"],
+  ["new", "Newest first"], ["popular", "Most popular"], ["rating", "Top rated"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["name", "Name: A to Z"],
 ];
 const CONDITIONS = [["NEW", "New"], ["USED", "Used"], ["REFURBISHED", "Refurbished"]];
 const PRICE_MAX = 1_000_000;
@@ -135,7 +136,7 @@ export function Shop() {
           <label className="flex items-center gap-2 rounded-control border border-line bg-card px-2.5 py-1.5 text-xs font-semibold">
             <ArrowDownUp className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             <span className="sr-only">Sort products</span>
-            <select aria-label="Sort products" value={params.get("sort") ?? "new"} onChange={(e) => set("sort", e.target.value === "new" ? "" : e.target.value)} className="bg-transparent text-xs font-semibold outline-none">
+            <select aria-label="Sort products" value={params.get("sort") === "newest" ? "new" : params.get("sort") ?? "new"} onChange={(e) => set("sort", e.target.value === "new" ? "" : e.target.value)} className="bg-transparent text-xs font-semibold outline-none">
               {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
@@ -290,8 +291,25 @@ export function Promotions() {
             seen.add(p.id); return true;
           });
           const banners = s.ads.filter((a) => a.placement !== "HOME_HERO");
+          const campaigns = timedPromotions(s.promotions);
           return (
             <>
+              <FlashSaleStrip campaigns={s.promotions} className="mb-6" />
+              {campaigns.length > 0 && (
+                <section aria-label="Active offers" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {campaigns.map((c) => (
+                    <article key={c.id} className="card-flat flex flex-col gap-2 border-accent/30 bg-gradient-to-br from-brand/10 via-card to-accent/10">
+                      <p className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-brand"><Zap className="h-3.5 w-3.5" />{c.scope === "ALL" ? "Store-wide offer" : c.scope === "CATEGORY" ? "Category offer" : "Product offer"}</p>
+                      <h2 className="text-base font-extrabold leading-snug">{c.name}</h2>
+                      <p className="text-sm text-ink-muted">{promoText(c)}. Applied automatically at checkout.</p>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
+                        <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">Ends in</span>
+                        <Countdown to={c.endsAt} />
+                      </div>
+                    </article>
+                  ))}
+                </section>
+              )}
               {banners.length > 0 && (
                 <div className="mb-6 grid gap-3 md:grid-cols-2">
                   {banners.map((a) => (

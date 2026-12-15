@@ -174,7 +174,8 @@ public class AuthController {
         db.update("INSERT INTO refresh_tokens(token_hash,user_id,family,expires_at) VALUES(?,?,?::uuid,now()+interval '14 days')",
                 Hashing.sha256(refresh), userId, family.toString());
         res.addHeader(HttpHeaders.SET_COOKIE, cookie(refresh, Duration.ofDays(14)));
-        Map<String, Object> user = db.one("SELECT id,email,full_name,phone FROM users WHERE id=?", userId);
+        Map<String, Object> user = db.one("SELECT u.id,u.email,u.full_name,u.phone,c.district FROM users u "
+                + "LEFT JOIN customer_profiles c ON c.user_id=u.id WHERE u.id=?", userId);
         List<Object> roles = db.list("SELECT r.code FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=?", userId)
                 .stream().map(m -> m.get("code")).toList();
         List<Object> perms = db.list("SELECT DISTINCT rp.permission FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=?", userId)

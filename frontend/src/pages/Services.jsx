@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardList, ExternalLink, FilePen, FileText, Landmark, Loader2, MessageSquare, Printer, Send, ShieldCheck, Wrench } from "lucide-react";
+import {
+  AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardList, Cog, FileText, Landmark,
+  Loader2, MessageSquare, Receipt, Send, ShieldCheck, Wallet, Wrench,
+} from "lucide-react";
 import { api, useApi, useAction } from "../lib/api";
 import { serviceApi } from "../services";
 import { money, when } from "../lib/format";
@@ -8,38 +12,82 @@ import { useAuth } from "../lib/auth";
 import { cn } from "../lib/cn";
 import { Badge, Empty, ErrorState, Loading, Modal, PageHeader, Query, Stepper, Table } from "../components/ui";
 import { Form } from "../components/Form";
+import SmartImage from "../components/SmartImage";
+import { SERVICE_IMAGES } from "../data/images";
 
-const ICONS = [
-  [/scan|typing|cv/i, FilePen], [/print|copy|photo/i, Printer], [/rra|tax/i, Landmark], [/rssb|social|pension/i, ShieldCheck], [/irembo/i, ClipboardList],
+/* The only services shown. Kept in sync with the database (digital_services).
+   The list is easy to extend: add one service in the database and one line here.
+   No fixed prices: the shop confirms the price after the request. */
+const SERVICE_META = [
+  { name: "Irembo", icon: FileText, desc: "Online applications help." },
+  { name: "RRA", icon: Receipt, desc: "Declaration and payment." },
+  { name: "RDB", icon: Building2, desc: "Business registration and more." },
+  { name: "RSSB", icon: ShieldCheck, desc: "Social security help." },
+  { name: "RURA", icon: Cog, desc: "Motorcycle authorisation and more." },
+  { name: "Bank Agent", icon: Landmark, desc: "BK, BPR, Equity, I&M and others." },
+  { name: "Mobile Money", icon: Wallet, desc: "Mobile Money help." },
 ];
 
-function iconFor(name) {
-  return ICONS.find(([re]) => re.test(name ?? ""))?.[1] ?? FileText;
-}
+const metaFor = (name) => SERVICE_META.find((s) => s.name === name) || { icon: FileText, desc: "" };
 
-function RequestFlow({ service, existing, onClose }) {
+function RequestFlow({ service, onClose }) {
   const navigate = useNavigate();
-  const [details, setDetails] = useState(existing?.details ?? "");
+  const { user } = useAuth();
+  const [details, setDetails] = useState("");
+  const [phone, setPhone] = useState(user?.phone || "");
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [review, setReview] = useState(false);
-  const send = useAction((body) => serviceApi.create(body), (r) => navigate(`/requests/${r.data.id}`));
+  const [sent, setSent] = useState(false);
+  const send = useAction((body) => serviceApi.create(body), (r) => {
+    setSent(true);
+    window.setTimeout(() => navigate(`/requests/${r.data.id}`), 900);
+  });
   const next = () => {
+    if (phone.trim().length < 7) { setError("Please enter a phone number we can call you on."); return; }
     if (details.trim().length < 10) { setError("Please describe what you need in at least 10 characters."); return; }
     setError(""); setReview(true);
   };
+  if (sent) {
+    return (
+      <Modal title="Request a service" onClose={onClose} size="lg">
+        <div role="status" className="flex flex-col items-center gap-3 py-10 text-center">
+          <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}
+            className="grid h-16 w-16 place-items-center rounded-full bg-elevated">
+            <CheckCircle2 className="h-8 w-8 text-ink" strokeWidth={1.75} aria-hidden="true" />
+          </motion.span>
+          <p className="font-bold">Request sent</p>
+          <p className="text-sm text-ink-muted">We will call you to confirm the price before any work starts.</p>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal title={service.name} onClose={onClose} size="lg">
-      <div className="mb-4"><Stepper steps={["Details", "Review & submit"]} current={review ? 1 : 0} /></div>
+    <Modal title="Request a service" onClose={onClose} size="lg">
+      <div className="mb-4"><Stepper steps={["Your details", "Review & submit"]} current={review ? 1 : 0} /></div>
       {!review ? (
         <div className="space-y-4">
           <div className="flex items-start gap-2 rounded-control bg-elevated px-3 py-2 text-xs text-ink-muted">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-            <span>Do not write passwords or bank PINs here. BARAKA is a private assistance service, not an official government platform. Official fees are paid separately to the institution.</span>
+            <span>Price depends on the service you need. We confirm the price with you before any work starts. Do not write passwords or bank PINs here. BARAKA is a private assistance service, not an official government platform.</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="service-name" className="label">Your name</label>
+              <input id="service-name" className="input" value={user?.fullName || ""} readOnly placeholder="Signed in name" />
+            </div>
+            <div>
+              <label htmlFor="service-phone" className="label">Phone <span className="text-danger">*</span></label>
+              <input id="service-phone" type="tel" autoComplete="tel" className={cn("input", error && !phone.trim() && "border-danger")} value={phone} onChange={(e) => { setPhone(e.target.value); setError(""); }} placeholder="+2507XXXXXXXX" />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="service-type" className="label">Service type</label>
+            <input id="service-type" className="input" value={service.name} readOnly />
           </div>
           <div>
             <label htmlFor="service-details" className="label">What do you need? <span className="text-danger">*</span></label>
-            <textarea id="service-details" rows={5} className={cn("input", error && "border-danger")} value={details} onChange={(e) => { setDetails(e.target.value); setError(""); }} placeholder="Example: I need help renewing my RSSB registration. My full names are… and I can share my documents after you reply." />
+            <textarea id="service-details" rows={4} className={cn("input", error && "border-danger")} value={details} onChange={(e) => { setDetails(e.target.value); setError(""); }} placeholder="Example: I need help renewing my RSSB registration. My full names are… and I can bring my documents to the shop." />
             {error && <p role="alert" className="mt-1 text-xs font-medium text-danger">{error}</p>}
             <p className="mt-1 text-2xs text-ink-muted">{details.trim().length} / 4000 characters · you can upload documents on the next screen.</p>
           </div>
@@ -49,23 +97,20 @@ function RequestFlow({ service, existing, onClose }) {
         <div className="space-y-4">
           <div className="card-flat bg-elevated text-sm">
             <p className="text-2xs font-bold uppercase tracking-wide text-ink-muted">Service</p>
-            <p className="font-bold">{service.name} {service.institution && <span className="text-ink-muted">· {service.institution}</span>}</p>
-            {service.description && <p className="mt-1 text-ink-muted">{service.description}</p>}
+            <p className="font-bold">{service.name}</p>
+            <p className="mt-1 text-ink-muted">Name: {user?.fullName || "you"} · Phone: {phone}</p>
             <p className="mt-3 text-2xs font-bold uppercase tracking-wide text-ink-muted">Your request</p>
             <p className="whitespace-pre-line">{details}</p>
           </div>
-          <div className="flex items-center justify-between rounded-control border border-line px-3 py-2.5 text-sm">
-            <span className="text-ink-muted">Service charge</span><strong className="text-lg">{money(service.price)}</strong>
-          </div>
-          <p className="text-xs text-ink-muted">The charge is confirmed by our team before work starts. Official government or institution fees are separate if they apply.</p>
+          <p className="text-sm text-ink-muted">Price depends on the service you need. We will call you to confirm the price before work starts. Official institution fees are separate if they apply.</p>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>I understand BARAKA is a private assistance service and not an official government platform.</span>
           </label>
           {send.isError && <p role="alert" className="rounded-control bg-danger/10 px-3 py-2 text-sm text-danger">{send.error?.response?.data?.message ?? "Could not send the request. Try again."}</p>}
           <div className="flex flex-wrap justify-between gap-2">
             <button type="button" className="btn-outline" onClick={() => setReview(false)}><ArrowLeft className="h-4 w-4" />Edit details</button>
-            <button type="button" className="btn-primary" disabled={!agreed || send.isPending} onClick={() => send.mutate({ serviceId: service.id, details: details.trim() })}>
+            <button type="button" className="btn-primary" disabled={!agreed || send.isPending} onClick={() => send.mutate({ serviceId: service.id, details: `Phone: ${phone.trim()}\n\n${details.trim()}` })}>
               {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{send.isPending ? "Submitting…" : "Submit request"}
             </button>
           </div>
@@ -87,46 +132,45 @@ export function Services() {
 
   return (
     <>
-      <PageHeader eyebrow="Digital Services Center" title="Paperwork made easy" subtitle="Friendly assistance with online applications, printing and official documents." />
-      <div role="note" className="mb-6 flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 p-4 text-sm">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
-        <p><b>Please note:</b> BARAKA is a private business that helps you with these services. It is not an official government platform and not an official representative of Irembo, RRA, RSSB, RDB, RURA or any government institution. Official fees are paid to the institution and are separate from our assistance charge.</p>
+      <PageHeader eyebrow="Services" title="Services" subtitle="Irembo, RRA, RDB, RSSB, RURA, bank agent and Mobile Money. Price depends on the service you need — we confirm it after your request." />
+      <div role="note" className="mb-6 flex items-start gap-3 rounded-card border border-line bg-elevated p-4 text-sm">
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" />
+        <p>BARAKA is a private business that helps you with these services. It is not an official government platform. Official fees, if any, are paid to the institution.</p>
       </div>
 
       <Query q={q} skeleton={<div className="grid gap-3 md:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="card-flat space-y-2"><div className="skeleton h-10 w-10" /><div className="skeleton h-4 w-2/3" /><div className="skeleton h-12 w-full" /><div className="skeleton h-8 w-full" /></div>)}</div>}>
-        {(s) => s.services.length === 0 ? <Empty icon={FileText} message="Services are being updated. Contact support for help." /> : (
+        {(s) => {
+          /* Only the seven listed services, matched by name. No prices are shown. */
+          const listed = SERVICE_META.map((m) => (s.services || []).find((v) => v.name === m.name)).filter(Boolean);
+          return listed.length === 0 ? <Empty icon={FileText} message="Services are being updated. Contact support for help." /> : (
           <>
-            <div className="mb-4 flex items-center gap-2"><Building2 className="h-4 w-4 text-brand" /><p className="text-sm text-ink-muted">{s.services.length} service{s.services.length === 1 ? "" : "s"} available</p></div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {s.services.map((v) => {
-                const Icon = iconFor(v.name);
+            <div id="services-list" className="grid scroll-mt-32 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {listed.map((v) => {
+                const meta = metaFor(v.name); const Icon = meta.icon;
                 return (
-                  <article key={v.id} className="card group flex flex-col transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-e2">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="grid h-12 w-12 place-items-center rounded-card bg-gradient-to-br from-brand/15 to-accent/15 text-brand"><Icon className="h-6 w-6" /></span>
-                      {v.institution && <Badge value={v.institution} tone="grey" />}
-                    </div>
+                  <article key={v.id} className="card group flex flex-col overflow-hidden p-0">
+                    {(() => { const img = SERVICE_IMAGES[v.name]; return img ? <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" /> : null; })()}
+                    <div className="flex flex-1 flex-col p-5">
+                    <span className="grid h-12 w-12 place-items-center rounded-full bg-elevated text-ink"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
                     <h2 className="mt-3 text-base font-bold">{v.name}</h2>
-                    <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">{v.description}</p>
-                    {v.officialUrl && (
-                      <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline" href={v.officialUrl} target="_blank" rel="noreferrer">Official website <ExternalLink className="h-3 w-3" /></a>
-                    )}
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-                      <span><span className="block text-2xs text-ink-muted">Assistance charge</span><strong className="text-lg">{money(v.price)}</strong></span>
-                      {user ? <button type="button" className="btn-primary btn-sm" onClick={() => { setChosen(v); }}>Request service</button>
-                        : <Link className="btn-outline btn-sm" to="/login" state={{ from: `/services?service=${v.id}` }}>Sign in to request</Link>}
+                    <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">{meta.desc || v.description}</p>
+                    <p className="mt-2 text-xs font-medium text-ink-muted">Price depends on the service you need</p>
+                    <div className="mt-4">
+                      {user ? <button type="button" className="btn-primary btn-sm w-full" onClick={() => setChosen(v)}>Request service</button>
+                        : <Link className="btn-outline btn-sm w-full" to="/login" state={{ from: `/services?service=${v.id}` }}>Sign in to request</Link>}
+                    </div>
                     </div>
                   </article>
                 );
               })}
             </div>
             <section className="mt-8 grid gap-3 md:grid-cols-3">
-              {[["1. Send your request", "Choose a service and describe what you need."], ["2. Upload documents", "Add clear photos or PDFs on your request page."], ["3. Pay and collect", "We confirm the charge, do the work and keep you updated."]].map(([t, d]) => (
+              {[["1. Send your request", "Choose a service and tell us what you need. We confirm the price with you."], ["2. Upload documents", "Add clear photos or PDFs on your request page if we ask for them."], ["3. We do the work", "We keep you updated by phone until it is done."]].map(([t, d]) => (
                 <div key={t} className="card-flat"><p className="font-bold">{t}</p><p className="mt-1 text-sm text-ink-muted">{d}</p></div>
               ))}
             </section>
           </>
-        )}
+        ); }}
       </Query>
       {active && user && <RequestFlow service={active} onClose={close} />}
     </>
@@ -192,6 +236,7 @@ export function Tickets() {
   const [open, setOpen] = useState(null);
   return (
     <>
+      <PageHeader eyebrow="Customer care" title="Support tickets" subtitle="Read, reply and resolve customer conversations." />
       <Query q={q} skeleton={<Loading label="Loading tickets" />}>
         {(rows) => (
           <Table rows={rows} empty="No support tickets yet." columns={[

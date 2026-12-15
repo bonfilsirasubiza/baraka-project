@@ -87,15 +87,15 @@ export default function ProductCard({ p, product, variant = "grid", priority = f
   return (
     <>
       <motion.article ref={ref} onMouseMove={tilt} onMouseLeave={untilt}
-        initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "80px" }} transition={{ duration: 0.35 }}
-        className="group relative flex flex-col overflow-hidden rounded-card border border-line/80 bg-card shadow-e1 transition-shadow duration-300 [transform-style:preserve-3d] hover:shadow-e2">
+        initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.35 }}
+        className="group relative flex flex-col overflow-hidden rounded-card border border-line/80 bg-card shadow-e1 transition-all duration-300 [transform-style:preserve-3d] hover:-translate-y-1 hover:shadow-e2">
         <div className="relative aspect-square overflow-hidden bg-elevated">
           <Link to={`/product/${item.id}`} aria-label={item.name} className="block h-full w-full">
             <ProductImage product={item} priority={priority} className="transition duration-500 ease-out group-hover:scale-[1.06]" />
           </Link>
           <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
             <Badge value={item.condition} tone={CONDITION_TONE[item.condition] ?? "grey"} />
-            {off > 0 && <span className="rounded-full bg-danger px-2 py-0.5 text-2xs font-bold text-white">-{off}%</span>}
+            {off > 0 && <span className="rounded-full bg-ink px-2 py-0.5 text-2xs font-extrabold text-white shadow">-{off}%</span>}
           </div>
           <div className="absolute right-2.5 top-2.5">{wishBtn}</div>
           <div className="absolute inset-x-2.5 bottom-2.5 flex translate-y-2 items-center justify-between gap-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
@@ -104,7 +104,7 @@ export default function ProductCard({ p, product, variant = "grid", priority = f
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-1 p-3.5">
+        <div className="flex flex-1 flex-col gap-1 p-4">
           <p className="truncate text-2xs font-semibold uppercase tracking-wide text-ink-muted">{item.brand || item.category}</p>
           <Link to={`/product/${item.id}`} className="line-clamp-2 text-sm font-bold leading-snug hover:text-brand">{item.name}</Link>
           <div className="flex items-center justify-between gap-1">

@@ -151,11 +151,10 @@ export function Pos() {
             <input id="pos-coupon" className="input" value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="Enter code" />
           </div>
           {lines.length > 0 && (
-            <Form action={sell} submitLabel="Payment received — complete sale" onSubmit={(v) => sell.mutate({ ...v, coupon: coupon || null })} values={{ paymentMethod: "CASH", coupon: "" }}
+            <Form action={sell} submitLabel="Payment received — complete sale" onSubmit={(v) => sell.mutate({ ...v, coupon: coupon || null })} values={{ paymentMethod: "CASH" }}
               fields={[
                 { name: "paymentMethod", type: "select", required: true, label: "Payment method", options: [["CASH", "Cash"], ["MTN_MOMO", "MTN Mobile Money"], ["AIRTEL_MONEY", "Airtel Money"]].map(([v, l]) => ({ value: v, label: l })) },
                 { name: "contactName", label: "Customer name (optional)" }, { name: "contactPhone", type: "tel", label: "Customer phone (optional)" },
-                { name: "coupon", label: "Coupon (unused)", wide: true },
               ]} />
           )}
           {sell.data?.data && <p className="mt-3 rounded-control bg-success/10 p-3 text-sm text-success">Sale complete: <Link className="font-bold underline" to={`/orders/${sell.data.data.id}`}>{sell.data.data.number}</Link> · {money(sell.data.data.total)}</p>}

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, Heart, Maximize2, Minus, Plus, Share2, ShieldCheck, ShoppingCart, Truck } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Heart, Maximize2, Minus, Plus, Share2, ShieldCheck, ShoppingCart, Truck, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useApi, useAction } from "../lib/api";
 import { catalogApi } from "../services";
-import { money, percentOff, stockLabel, when } from "../lib/format";
+import { money, percentOff, promoText, stockLabel, when } from "../lib/format";
+import { Countdown, livePromotions } from "../components/FlashSale";
 import { cart } from "../lib/cart";
 import { recent, useRecent } from "../lib/client";
 import { useAuth } from "../lib/auth";
@@ -158,6 +159,7 @@ export default function Product() {
   const minFee = zones.length ? Math.min(...zones.map((z) => Number(z.fee))) : null;
   const minEta = zones.length ? Math.min(...zones.map((z) => Number(z.etaDays))) : null;
   const codAvailable = zones.some((z) => z.codAllowed);
+  const timedOffer = livePromotions(store?.promotions).filter((x) => x.scope === "ALL" && x.endsAt).sort((a, b) => new Date(a.endsAt) - new Date(b.endsAt))[0];
   const reviews = p.reviews ?? [];
   const breakdown = [5, 4, 3, 2, 1].map((star) => ({ star, count: reviews.filter((r) => r.rating === star).length }));
   const related = p.related ?? [];
@@ -204,6 +206,14 @@ export default function Product() {
             <li className="flex items-center gap-2 rounded-control bg-elevated px-3 py-2"><ShieldCheck className="h-4 w-4 text-success" />{p.warrantyMonths > 0 ? `${p.warrantyMonths}-month warranty` : "No warranty on this item"}</li>
             <li className="flex items-center gap-2 rounded-control bg-elevated px-3 py-2"><Truck className="h-4 w-4 text-brand" />{minFee != null ? `Delivery from ${money(minFee)}${minEta != null ? ` · ${minEta}–${minEta + 1} days` : ""}` : "Delivery or store pickup"}</li>
           </ul>
+
+          {timedOffer && (
+            <div className="mt-4 rounded-card border border-accent/40 bg-accent/10 p-3">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink"><Zap className="h-4 w-4 text-brand" />{timedOffer.name}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{promoText(timedOffer)}. Applied automatically at checkout.</p>
+              <Countdown to={timedOffer.endsAt} className="mt-2" />
+            </div>
+          )}
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <div className="flex items-center rounded-control border border-line bg-card">

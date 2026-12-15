@@ -26,7 +26,7 @@ function useTab() {
 function StatCard({ label, value, icon: Icon, tone = "brand", to, onOpen }) {
   const body = (
     <>
-      <span className={cn("grid h-10 w-10 place-items-center rounded-control", tone === "brand" && "bg-brand/10 text-brand", tone === "success" && "bg-success/10 text-success", tone === "warning" && "bg-warning/15 text-warning", tone === "accent" && "bg-accent/15 text-cyan-700")}><Icon className="h-5 w-5" /></span>
+      <span className={cn("grid h-10 w-10 place-items-center rounded-control", tone === "brand" && "bg-brand/10 text-brand", tone === "success" && "bg-success/10 text-success", tone === "warning" && "bg-warning/15 text-warning", tone === "accent" && "bg-accent/15 text-cyan-700 dark:text-accent")}><Icon className="h-5 w-5" /></span>
       <span><span className="block text-xs font-semibold text-ink-muted">{label}</span><span className="block text-xl font-extrabold tracking-tight">{value}</span></span>
     </>
   );

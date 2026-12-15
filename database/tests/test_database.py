@@ -17,6 +17,9 @@ def setUpModule():
             c.execute(f.read_text())
         seed = (ROOT / "seed-data" / "R__demo_seed.sql").read_text()
         c.execute(seed); c.execute(seed)  # must be idempotent
+        # The demo seed carries live flash-sale offers for the storefront. Turn them off
+        # here so totals tests measure only their own promotions.
+        c.execute("UPDATE promotions SET active=false WHERE code IS NULL AND name LIKE 'DEMO%'")
 
 def tearDownModule():
     with psycopg.connect(BASE, autocommit=True) as c: c.execute(f'DROP DATABASE "{NAME}" WITH (FORCE)')
@@ -169,6 +172,22 @@ class DeliveryReturnsFinance(Base):
         after = self.finance(); diff = {k: after[k] - before[k] for k in after}
         self.assertEqual((20000, 10000, 10000, 6000, 1000), (diff["gross_sales"], diff["refunds"], diff["net_sales"], diff["cost_of_goods"], diff["delivery_revenue"]))
         self.assertEqual(diff["net_sales"] - diff["vat_included"] - 6000 + 1000, diff["net_profit"])
+    def test_cod_delivery_records_cash_and_allows_refund(self):
+        p = self.product(stock=10)
+        o = self.order([(p, 2)], self.user(), method="COD", zone=1)
+        self.db.execute("SELECT confirm_order(%s,NULL)", (o,))
+        agent = self.user()
+        d, otp = self.db.execute("SELECT id,otp_code FROM deliveries WHERE order_id=%s", (o,)).fetchone()
+        self.db.execute("UPDATE deliveries SET agent_id=%s,status='ASSIGNED' WHERE id=%s", (agent, d))
+        for a in ("ACCEPT", "COLLECT", "START"): self.db.execute("SELECT delivery_action(%s,%s,%s,NULL,NULL)", (d, agent, a))
+        self.db.execute("SELECT delivery_action(%s,%s,'DELIVER',NULL,%s)", (d, agent, otp))
+        self.assertEqual(("DELIVERED", "PAID"), self.status(o))
+        self.assertEqual(1, self.one("SELECT count(*) FROM payments WHERE order_id=%s AND method='COD' AND status='CONFIRMED'", o))
+        item = self.one("SELECT id FROM order_items WHERE order_id=%s", o)
+        self.db.execute("SELECT return_order_items(%s,%s::jsonb,true,NULL)", (o, json.dumps([{"itemId": item, "quantity": 1}])))
+        rid = self.one("SELECT id FROM refunds WHERE order_id=%s", o)
+        self.db.execute("SELECT approve_refund(%s,NULL)", (rid,))
+        self.assertEqual("PARTIALLY_REFUNDED", self.status(o)[1])
     def test_balances_agree_with_ledger(self):
         self.assertEqual(0, self.one("""SELECT count(*) FROM inventory_balances b WHERE on_hand <>
           (SELECT coalesce(sum(quantity),0) FROM stock_movements m WHERE m.product_id=b.product_id AND m.warehouse_id=b.warehouse_id)"""))

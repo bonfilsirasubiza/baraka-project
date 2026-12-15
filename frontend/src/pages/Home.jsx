@@ -1,317 +1,391 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, BadgeCheck, ChevronLeft, ChevronRight, CreditCard, FileText, Headset, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import {
+  ArrowRight, BadgeCheck, Building2, Cog, FileText, Flashlight, Landmark, Lightbulb, MessageCircle, Phone,
+  PlugZap, BatteryCharging, Radio, Receipt, Search, ShieldCheck, SlidersHorizontal, Smartphone, Truck, Wallet} from "lucide-react";
 import { useApi } from "../lib/api";
-import { catalogApi } from "../services";
-import { money, stockLabel } from "../lib/format";
-import { useRecent } from "../lib/client";
-import { useCalmMotion } from "../lib/theme";
+import { money } from "../lib/format";
 import { cn } from "../lib/cn";
-import { Empty, ErrorState, GridSkeleton, Skeleton } from "../components/ui";
-import ProductCard, { ProductGrid, addToCart } from "../components/ProductCard";
-import { ProductImage, RatingStars } from "../components/ProductImage";
+import { searchHistory, useSearchHistory } from "../lib/client";
+import ProductCard, { addToCart } from "../components/ProductCard";
+import { ProductImage } from "../components/ProductImage";
+import HeroSlideshow from "../components/HeroSlideshow";
+import SmartImage from "../components/SmartImage";
+import { AnimatedCounter, Reveal, Stagger, StaggerItem } from "../components/Reveal";
+import { TestimonialsSection, FaqSection } from "../components/HomeSections";
+import { SERVICE_IMAGES } from "../data/images";
 
-const CATEGORY_TILES = [
-  { name: "Smartphones", emoji: "📱", tint: "from-blue-100 to-sky-200 dark:from-brand/25 dark:to-accent/10" },
-  { name: "Laptops", emoji: "💻", tint: "from-indigo-100 to-violet-200 dark:from-indigo-500/25 dark:to-violet-500/10" },
-  { name: "Televisions", emoji: "📺", tint: "from-cyan-100 to-teal-200 dark:from-cyan-500/25 dark:to-teal-500/10" },
-  { name: "Radios", emoji: "📻", tint: "from-amber-100 to-orange-200 dark:from-amber-500/25 dark:to-orange-500/10" },
-  { name: "Power banks", emoji: "🔋", tint: "from-emerald-100 to-green-200 dark:from-emerald-500/25 dark:to-green-500/10" },
-  { name: "Accessories", emoji: "🎧", tint: "from-pink-100 to-rose-200 dark:from-pink-500/25 dark:to-rose-500/10" },
-  { name: "Speakers", emoji: "🔊", tint: "from-purple-100 to-fuchsia-200 dark:from-purple-500/25 dark:to-fuchsia-500/10" },
-  { name: "Cameras", emoji: "📷", tint: "from-slate-100 to-slate-200 dark:from-slate-500/25 dark:to-slate-400/10" },
-  { name: "Printers", emoji: "🖨️", tint: "from-lime-100 to-emerald-200 dark:from-lime-500/25 dark:to-emerald-500/10" },
-  { name: "Home appliances", emoji: "🏠", tint: "from-teal-100 to-cyan-200 dark:from-teal-500/25 dark:to-cyan-500/10" },
+/* Kept electronics only — icons and labels for the category chips. */
+const CATEGORY_META = {
+  smartphones: { icon: Smartphone, label: "Telephones" },
+  radios: { icon: Radio, label: "Radios" },
+  telecommands: { icon: SlidersHorizontal, label: "Telecommands" },
+  "solar-led-lights": { icon: Lightbulb, label: "Solar lights" },
+  torches: { icon: Flashlight, label: "Torches" },
+  "multi-sockets": { icon: PlugZap, label: "Multi-sockets" },
+  "power-banks": { icon: BatteryCharging, label: "Power banks" },
+};
+
+/* The seven services. Kept in sync with the database; easy to extend. */
+const SERVICES = [
+  { key: "irembo", name: "Irembo", title: "Irembo", desc: "Online applications help.", icon: FileText, match: ["irembo", "application", "passport"] },
+  { key: "rra", name: "RRA", title: "RRA", desc: "Declaration and payment.", icon: Receipt, match: ["rra", "tax", "declaration", "tin", "payment"] },
+  { key: "rdb", name: "RDB", title: "RDB", desc: "Business registration and more.", icon: Building2, match: ["rdb", "business", "registration", "company"] },
+  { key: "rssb", name: "RSSB", title: "RSSB", desc: "Social security help.", icon: ShieldCheck, match: ["rssb", "insurance", "health", "pension", "mutuelle"] },
+  { key: "rura", name: "RURA", title: "RURA", desc: "Motorcycle authorisation and more.", icon: Cog, match: ["rura", "moto", "motorcycle", "transport", "authorisation"] },
+  { key: "bank", name: "Bank Agent", title: "Bank Agent", desc: "BK, BPR, Equity, I&M and others.", icon: Landmark, match: ["bank", "bk", "bpr", "equity", "account"] },
+  { key: "momo", name: "Mobile Money", title: "Mobile Money", desc: "Mobile Money help.", icon: Wallet, match: ["mobile money", "momo", "airtel money"] },
 ];
 
 const TRUST = [
-  [BadgeCheck, "Genuine products", "Condition clearly shown"],
-  [ShieldCheck, "Warranty included", "On items that carry one"],
-  [Truck, "Fast delivery", "Huye to all of Rwanda"],
-  [CreditCard, "Secure payment", "MoMo, Airtel, card, cash"],
-  [Headset, "After-sales support", "Repairs and warranty help"],
+  { icon: Truck, title: "Fast delivery", text: "Across Rwanda, at checkout." },
+  { icon: ShieldCheck, title: "Secure payment", text: "Pay by card, Mobile Money or on delivery." },
+  { icon: BadgeCheck, title: "Genuine products", text: "Checked stock from trusted suppliers." },
+  { icon: FileText, title: "Seven services", text: "Irembo, RRA, RDB, RSSB, RURA, banks and Mobile Money." },
 ];
 
-const uniqueById = (list) => list.filter((p, i, all) => p && all.findIndex((x) => x?.id === p.id) === i);
+/* Quick service finder: label, words that match, and the service it guides to. */
+const FINDER = [
+  { label: "Irembo application", match: ["irembo", "application", "passport"], service: "Irembo" },
+  { label: "Pay tax (RRA)", match: ["rra", "tax", "declaration", "tin"], service: "RRA" },
+  { label: "Register a business (RDB)", match: ["rdb", "business", "company"], service: "RDB" },
+  { label: "RSSB help", match: ["rssb", "insurance", "health", "pension"], service: "RSSB" },
+  { label: "Motorcycle authorisation (RURA)", match: ["rura", "moto", "motorcycle"], service: "RURA" },
+  { label: "Bank service", match: ["bank", "bk", "bpr", "equity"], service: "Bank Agent" },
+  { label: "Mobile Money help", match: ["mobile money", "momo", "airtel money"], service: "Mobile Money" },
+  { label: "I am not sure", match: [], service: null },
+];
 
-function AdCard({ ad }) {
-  useEffect(() => { catalogApi.adEvent(ad.id, "IMPRESSION").catch(() => {}); }, [ad.id]);
-  const body = (
-    <div className="card-flat relative flex h-full items-center gap-4 overflow-hidden bg-gradient-to-r from-brand/10 via-card to-accent/10">
-      <span className="absolute right-3 top-3 rounded-full bg-warning/20 px-2 py-0.5 text-2xs font-bold uppercase text-warning">Sponsored</span>
-      <div className="h-20 w-24 shrink-0 overflow-hidden rounded-control bg-elevated"><ProductImage product={{ name: ad.headline, imageUrl: ad.imageUrl }} /></div>
-      <div className="min-w-0 pr-4">
-        <h3 className="font-bold leading-snug">{ad.headline}</h3>
-        <p className="line-clamp-2 text-sm text-ink-muted">{ad.message}</p>
-      </div>
-    </div>
-  );
-  return ad.productId ? (
-    <Link to={`/product/${ad.productId}`} className="block rounded-card transition hover:-translate-y-0.5" onClick={() => catalogApi.adEvent(ad.id, "CLICK").catch(() => {})}>{body}</Link>
-  ) : body;
-}
-
-function Hero({ content, featured, ads }) {
-  const { t } = useTranslation();
-  const calm = useCalmMotion();
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const heroContent = content.filter((c) => c.slot === "HERO");
-  const slides = heroContent.length
-    ? heroContent.map((c) => ({ title: c.title, body: c.body, image: c.image_url }))
-    : [{ title: t("home.title"), body: t("home.subtitle") }];
-  const product = featured[0];
-  const count = slides.length;
-
-  useEffect(() => {
-    if (paused || calm || count < 2) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % count), 6500);
-    return () => clearInterval(timer);
-  }, [paused, calm, count]);
-  useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
-
-  const slide = slides[index % count] ?? slides[0];
-  return (
-    <section aria-roledescription="carousel" aria-label="Featured promotions" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-      className="relative overflow-hidden rounded-modal bg-navy text-white shadow-e2">
-      <div aria-hidden="true" className="absolute -right-24 -top-28 h-96 w-96 rounded-full bg-brand/50 blur-3xl" />
-      <div aria-hidden="true" className="absolute -bottom-32 left-1/3 h-80 w-80 rounded-full bg-accent/30 blur-3xl" />
-      <div className="relative grid gap-6 px-6 py-10 md:grid-cols-[1.15fr_1fr] md:items-center md:px-12 md:py-14">
-        <div>
-          <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-2xs font-bold uppercase tracking-wider text-accent"><Sparkles className="h-3.5 w-3.5" />BARAKA RWANDA · Huye</p>
-          <AnimatePresence mode="wait">
-            <motion.div key={index} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
-              <h1 className="text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-5xl">{slide.title}</h1>
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">{slide.body}</p>
-            </motion.div>
-          </AnimatePresence>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/shop" className="btn-accent btn-lg">Shop now <ArrowRight className="h-4 w-4" /></Link>
-            <Link to="/services" className="btn btn-lg border border-white/25 text-white hover:bg-white/10">Get online help</Link>
-          </div>
-          {count > 1 && (
-            <div className="mt-8 flex items-center gap-2" aria-label="Choose slide">
-              <button type="button" aria-label="Previous slide" className="grid h-8 w-8 place-items-center rounded-full border border-white/20 hover:bg-white/10" onClick={() => setIndex((i) => (i - 1 + count) % count)}><ChevronLeft className="h-4 w-4" /></button>
-              {slides.map((_, i) => (
-                <button key={i} type="button" aria-label={`Go to slide ${i + 1}`} aria-current={i === index} onClick={() => setIndex(i)}
-                  className={cn("h-2 rounded-full transition-all", i === index ? "w-6 bg-accent" : "w-2 bg-white/30 hover:bg-white/60")} />
-              ))}
-              <button type="button" aria-label="Next slide" className="grid h-8 w-8 place-items-center rounded-full border border-white/20 hover:bg-white/10" onClick={() => setIndex((i) => (i + 1) % count)}><ChevronRight className="h-4 w-4" /></button>
-            </div>
-          )}
-        </div>
-
-        <div className="relative hidden md:block">
-          <div className={cn("relative mx-auto aspect-square w-full max-w-sm rounded-modal border border-white/15 bg-white/10 p-6 shadow-e3 backdrop-blur", !calm && "animate-float")}>
-            {product ? (
-              <>
-                <div className="h-full w-full overflow-hidden rounded-card bg-white"><ProductImage product={ads.find((a) => a.placement === "HOME_HERO") ?? product} priority /></div>
-                <div className="absolute -bottom-4 -left-6 max-w-[13rem] rounded-card bg-card p-3 text-ink shadow-e3">
-                  <p className="truncate text-2xs font-bold uppercase tracking-wide text-brand">Featured</p>
-                  <p className="line-clamp-1 text-sm font-bold">{product.name}</p>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="text-sm font-extrabold">{money(product.discountPrice ?? product.price)}</span>
-                    <button type="button" className="btn-primary btn-sm" disabled={!stockLabel(product.available).inStock} onClick={() => addToCart(product)}>Add</button>
-                  </div>
-                </div>
-                {product.rating != null && (
-                  <div className="absolute -right-4 top-6 rounded-card bg-card px-3 py-2 text-ink shadow-e2"><RatingStars value={product.rating} size="md" /></div>
-                )}
-              </>
-            ) : <div className="grid h-full place-items-center text-6xl">⚡</div>}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Rail({ title, subtitle, products, to = "/shop", eyebrow }) {
-  if (!products?.length) return null;
-  return (
-    <section className="section">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          {eyebrow && <p className="text-2xs font-bold uppercase tracking-wider text-brand">{eyebrow}</p>}
-          <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">{title}</h2>
-          {subtitle && <p className="text-sm text-ink-muted">{subtitle}</p>}
-        </div>
-        <Link to={to} className="flex items-center gap-1 text-sm font-bold text-brand hover:underline">View all <ArrowRight className="h-4 w-4" /></Link>
-      </div>
-      <ProductGrid products={products} />
-    </section>
-  );
-}
-
-function StoreSkeleton() {
-  return (
-    <div className="space-y-8" role="status" aria-label="Loading store">
-      <Skeleton className="h-72 w-full rounded-modal md:h-96" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-24 rounded-card" />)}</div>
-      <GridSkeleton count={8} />
-    </div>
-  );
+function Eyebrow({ children }) {
+  return <p className="eyebrow">{children}</p>;
 }
 
 export default function Home() {
-  const q = useApi("/public/store");
-  const recent = useRecent();
+  const navigate = useNavigate();
+  const storeQ = useApi("/public/store");
+  const store = storeQ.data || {};
+  const settings = useMemo(() => Object.fromEntries((store.settings || []).map((s) => [s.key, s.value])), [store.settings]);
+  const phone = settings.business_phone || "";
+  const featured = useMemo(() => (store.featured || []).slice(0, 6), [store.featured]);
+  const promotions = store.promotions || [];
+  const sitewideOffer = promotions.find((p) => p.scope === "SITEWIDE");
+  const stats = store.stats || {};
+  const productsTotal = storeQ.isSuccess ? (store.productsTotal ?? catalogueCountFallback(store)) : 0;
 
-  if (q.isPending) return <StoreSkeleton />;
-  if (q.isError) return <ErrorState message="We could not load the store right now. Check your connection and try again." retry={q.refetch} />;
-  const s = q.data;
+  const [chip, setChip] = useState("All");
+  const [query, setQuery] = useState("");
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeSuggest, setActiveSuggest] = useState(-1);
+  const [pick, setPick] = useState("");
+  const [guide, setGuide] = useState(null);
+  const [toast, setToast] = useState("");
+  const [failedProducts, setFailedProducts] = useState(false);
+  const recentSearches = useSearchHistory();
 
-  return <HomeContent s={s} recent={recent} />;
-}
+  /* Live search suggestions and the wider catalogue for chips, from the real API. */
+  const searchQ = useApi("/products", { q: query.trim(), size: 6 }, { enabled: query.trim().length >= 2, staleTime: 30_000 });
+  const catalogueQ = useApi("/products", { size: 24 }, { staleTime: 60_000 });
+  const catalogue = catalogueQ.data?.items || [];
 
-function HomeContent({ s, recent }) {
-  const testimonials = s.content.filter((c) => c.slot === "TESTIMONIAL");
-  const featured = uniqueById(s.featured ?? []);
-  const latest = uniqueById(s.latest ?? []);
-  const best = uniqueById(s.bestSellers ?? []);
-  const offers = uniqueById([...featured, ...latest]).filter((p) => p.discountPrice != null).slice(0, 8);
-  const recommended = uniqueById([...best, ...featured, ...latest]).slice(0, 8);
-  const banners = s.ads.filter((a) => a.placement !== "HOME_HERO");
-  const categoryCount = useMemo(() => new Set(featured.concat(latest).map((p) => p.category)).size, [featured, latest]);
+  const suggestions = searchQ.data?.items || [];
+
+  /* Category chips: only kept categories present in the store data. */
+  const chips = useMemo(() => {
+    const cats = (store.categories || []).filter((c) => CATEGORY_META[c.slug]);
+    const list = cats.length ? cats : Object.keys(CATEGORY_META).map((slug) => ({ slug, name: CATEGORY_META[slug].label }));
+    return ["All", ...list.map((c) => c.slug)];
+  }, [store.categories]);
+
+  const shown = useMemo(() => {
+    if (chip === "All") return featured;
+    const cat = (store.categories || []).find((c) => c.slug === chip);
+    const inCat = catalogue.filter((p) => (cat && (p.categoryId === cat.id || p.category === cat.name)) || p.categorySlug === chip);
+    return inCat.length ? inCat.slice(0, 6) : featured.filter((p) => p.categorySlug === chip || p.category === (cat?.name));
+  }, [chip, featured, catalogue, store.categories]);
+
+  useEffect(() => setActiveSuggest(-1), [query]);
+
+  /* Quick service finder: pick a need, we guide to the right service. */
+  const onPick = (option) => {
+    setPick(option.label);
+    const words = option.label.toLowerCase();
+    const found = SERVICES.find((s) => s.match.some((m) => words.includes(m)));
+    setGuide(option.service ? (SERVICES.find((s) => s.name === option.service) || found || null) : null);
+  };
+
+  const quickAdd = (p) => {
+    if (addToCart(p)) { setToast(`Added to cart: ${p.name}`); window.setTimeout(() => setToast(""), 2600); }
+  };
+
+  const submitSearch = (term) => {
+    const t = (term ?? query).trim();
+    if (!t) return;
+    searchHistory.add(t);
+    setSuggestOpen(false);
+    navigate(`/shop?q=${encodeURIComponent(t)}`);
+  };
+
+  const waLink = phone ? `https://wa.me/${phone.replace(/[^0-9]/g, "")}` : "";
 
   return (
-    <>
-      <Hero content={s.content} featured={featured} ads={s.ads} />
+    <div>
+      {/* ---------- Hero slideshow ---------- */}
+      <HeroSlideshow />
+      {sitewideOffer && <p className="mt-3 text-center text-sm font-semibold">Special offer applied automatically at checkout.</p>}
 
-      <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {TRUST.map(([Icon, title, text]) => (
-          <li key={title} className="flex items-center gap-2 rounded-card border border-line/70 bg-card px-2.5 py-2.5 shadow-e1 sm:gap-2.5 sm:px-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-brand/10 text-brand sm:h-9 sm:w-9"><Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
-            <span className="min-w-0"><span className="block text-2xs font-bold leading-tight sm:text-xs">{title}</span><span className="block text-[10px] leading-tight text-ink-muted sm:text-2xs">{text}</span></span>
-          </li>
-        ))}
-      </ul>
-
-      <section className="section" aria-label="Shop by category">
-        <div className="mb-3 flex items-end justify-between gap-2">
-          <div>
-            <p className="text-2xs font-bold uppercase tracking-wider text-brand">Explore</p>
-            <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">Shop by category</h2>
+      {/* Live product search with suggestions and recent searches */}
+      <Reveal className="relative mx-auto mt-6 max-w-xl text-left">
+        <label className="sr-only" htmlFor="home-search">Search products</label>
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+        <input id="home-search" value={query} autoComplete="off"
+          onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); }}
+          onFocus={() => setSuggestOpen(true)}
+          onBlur={() => window.setTimeout(() => setSuggestOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") { e.preventDefault(); if (suggestions.length) setActiveSuggest((i) => (i + 1) % suggestions.length); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); if (suggestions.length) setActiveSuggest((i) => (i <= 0 ? suggestions.length - 1 : i - 1)); }
+            else if (e.key === "Escape") setSuggestOpen(false);
+            else if (e.key === "Enter") {
+              if (activeSuggest >= 0 && suggestions[activeSuggest]) { const p = suggestions[activeSuggest]; searchHistory.add(p.name); setSuggestOpen(false); navigate(`/product/${p.id}`); }
+              else submitSearch();
+            }
+          }}
+          placeholder="Search phones, radios, power banks…"
+          className="w-full rounded-full border border-line bg-card py-3.5 pl-12 pr-4 text-base shadow-e1 outline-none focus:border-ink" />
+        {suggestOpen && (
+          <div className="absolute inset-x-0 top-full z-dropdown mt-2 overflow-hidden rounded-card border border-line bg-card shadow-e3">
+            {query.trim().length < 2 && recentSearches.length > 0 && (
+              <div className="px-4 py-3">
+                <p className="text-2xs font-bold uppercase tracking-wide text-ink-muted">Recent searches</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {recentSearches.map((term) => (
+                    <button key={term} type="button" onMouseDown={() => submitSearch(term)} className="chip hover:border-ink">{term}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {query.trim().length >= 2 && searchQ.isLoading && <p className="px-4 py-3 text-sm text-ink-muted">Searching…</p>}
+            {query.trim().length >= 2 && !searchQ.isLoading && suggestions.length === 0 && searchQ.isSuccess && (
+              <p className="px-4 py-3 text-sm text-ink-muted">No matches. Try “phone”, “radio” or “power bank”.</p>
+            )}
+            {query.trim().length >= 2 && suggestions.map((p, i) => (
+              <button key={p.id} type="button" onMouseDown={() => { searchHistory.add(p.name); navigate(`/product/${p.id}`); }}
+                onMouseEnter={() => setActiveSuggest(i)}
+                className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", i === activeSuggest ? "bg-elevated" : "hover:bg-elevated")}>
+                <ProductImage product={p} className="h-10 w-10 shrink-0 rounded-control" />
+                <span className="flex-1 truncate text-sm font-medium">{p.name}</span>
+                <span className="text-sm text-ink-muted">{money(p.price)}</span>
+              </button>
+            ))}
+            {query.trim().length >= 2 && (
+              <button type="button" onMouseDown={() => submitSearch()} className="block w-full border-t border-line px-4 py-2.5 text-left text-sm font-semibold hover:bg-elevated">See all results for “{query.trim()}”</button>
+            )}
           </div>
-          <Link to="/shop" className="flex items-center gap-1 text-sm font-bold text-brand hover:underline">All products <ArrowRight className="h-4 w-4" /></Link>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          {s.categories.map((c) => {
-            const tile = CATEGORY_TILES.find((x) => x.name.toLowerCase() === c.name.toLowerCase()) ?? { emoji: "🔌", tint: "from-slate-100 to-blue-100 dark:from-slate-500/20 dark:to-brand/10" };
+        )}
+      </Reveal>
+
+      {/* ---------- Stats (counts animate in once; hidden until real counts exist) ---------- */}
+      {(Number(stats.customers || 0) > 0 || Number(stats.servicesDone || 0) > 0 || Number(productsTotal || 0) > 0) && (
+      <section aria-label="Baraka in numbers" className="mt-8">
+        <Stagger className="grid grid-cols-3 gap-3">
+          <StaggerItem className="card-flat py-4 text-center">
+            <p className="font-display text-xl font-extrabold sm:text-2xl"><AnimatedCounter value={Number(stats.customers || 0)} suffix="+" /></p>
+            <p className="mt-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted sm:text-xs">Customers served</p>
+          </StaggerItem>
+          <StaggerItem className="card-flat py-4 text-center">
+            <p className="font-display text-xl font-extrabold sm:text-2xl"><AnimatedCounter value={Number(stats.servicesDone || 0)} suffix="+" /></p>
+            <p className="mt-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted sm:text-xs">Services done</p>
+          </StaggerItem>
+          <StaggerItem className="card-flat py-4 text-center">
+            <p className="font-display text-xl font-extrabold sm:text-2xl"><AnimatedCounter value={Number(productsTotal || 0)} suffix="+" /></p>
+            <p className="mt-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted sm:text-xs">Products</p>
+          </StaggerItem>
+        </Stagger>
+      </section>
+      )}
+
+      {/* ---------- Services ---------- */}
+      <section id="services" className="scroll-mt-28 mt-14" aria-labelledby="services-heading">
+        <Reveal>
+          <Eyebrow>Services</Eyebrow>
+          <h2 id="services-heading" className="h2">Help with the paperwork, without fixed prices</h2>
+          <p className="max-w-xl text-sm text-ink-muted">Price depends on the service you need. Send a request and we confirm the price before any work starts.</p>
+        </Reveal>
+
+        {/* Quick service finder with icons, guides to the right request form */}
+        <Reveal className="card-flat mt-6 bg-elevated">
+          <p className="text-sm font-bold">What do you need?</p>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick service finder">
+            {FINDER.map((o) => {
+              const svc = o.service ? SERVICES.find((s) => s.name === o.service) : null;
+              const Icon = svc?.icon;
+              return (
+                <button key={o.label} type="button" onClick={() => onPick(o)} aria-pressed={pick === o.label}
+                  className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition active:scale-95", pick === o.label ? "border-ink bg-ink text-white" : "border-line bg-card hover:border-ink-muted")}>
+                  {Icon && <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+          <AnimatePresence initial={false}>
+            {pick && (
+              <motion.p
+                key={pick}
+                role="status"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="mt-4 text-sm"
+              >
+                {guide ? <>You need <strong>{guide.name}</strong> — {guide.desc} <Link to="/services" className="font-semibold underline">Request it here</Link>.</> : <>No problem. <Link to="/services" className="font-semibold underline">Tell us what you need</Link> and we will guide you.</>}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </Reveal>
+
+        <Stagger className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {SERVICES.map((s) => {
+            const Icon = s.icon;
+            const img = SERVICE_IMAGES[s.name] || SERVICE_IMAGES.Irembo;
             return (
-              <Link key={c.id} to={`/shop?category=${c.id}`} className={cn("group relative overflow-hidden rounded-card border border-line/60 bg-gradient-to-br p-4 transition hover:-translate-y-0.5 hover:shadow-e2", tile.tint)}>
-                <span className="block text-2xl" aria-hidden="true">{tile.emoji}</span>
-                <span className="mt-2 block text-sm font-bold text-ink">{c.name}</span>
-                <span className="mt-0.5 flex items-center gap-1 text-2xs font-semibold text-ink-muted">Browse <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" /></span>
-              </Link>
+              <StaggerItem key={s.key}>
+                <article className="card group flex h-full flex-col overflow-hidden p-0">
+                  <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" />
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
+                    <h3 className="mt-4 font-display text-base font-bold">{s.title}</h3>
+                    <p className="mt-1 text-sm text-ink-muted">{s.desc}</p>
+                    <p className="mt-2 text-xs font-medium text-ink-muted">Price depends on the service you need</p>
+                    <Link to="/services" className="btn-outline btn-sm mt-4 self-start">Request service</Link>
+                  </div>
+                </article>
+              </StaggerItem>
             );
           })}
-        </div>
+        </Stagger>
       </section>
 
-      {banners.length > 0 && (
-        <section className="section grid gap-3 md:grid-cols-2" aria-label="Promotions">
-          {banners.slice(0, 2).map((a) => <AdCard key={a.id} ad={a} />)}
-        </section>
-      )}
-
-      <Rail title="Featured products" eyebrow="Hand-picked" subtitle="Popular items our customers love" products={featured} to="/shop" />
-
-      {offers.length > 0 && <Rail title="Special offers" eyebrow="Save now" subtitle="Real discounts on limited stock" products={offers} to="/promotions" />}
-
-      {best.length > 0 && <Rail title="Best sellers" eyebrow="Trending" subtitle="What Rwandan customers buy most" products={best} to="/shop?sort=popular" />}
-
-      {latest.length > 0 && <Rail title="New arrivals" eyebrow="Just in" products={latest} to="/shop?sort=newest" />}
-
-      <section className="section rounded-modal border border-line/70 bg-gradient-to-r from-brand/10 to-accent/10 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-2xs font-bold uppercase tracking-wider text-brand">Shop by budget</p>
-            <h2 className="text-xl font-extrabold tracking-tight">Affordable electronics for every plan</h2>
+      {/* ---------- Featured products ---------- */}
+      <section className="section" aria-labelledby="featured-heading">
+        <Reveal>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div><Eyebrow>Shop</Eyebrow><h2 id="featured-heading" className="h2">Featured products</h2><p className="text-sm text-ink-muted">A short selection. Use the chips to filter quickly.</p></div>
+            <Link to="/shop" className="btn-ghost btn-sm">View all products <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /></Link>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {[10000, 25000, 50000, 100000, 250000].map((v) => (
-              <Link key={v} to={`/shop?maxPrice=${v}`} className="btn-outline btn-sm">Under {money(v)}</Link>
+
+          {/* Category chips for quick filtering */}
+          <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filter featured products by category">
+            {chips.map((slug) => {
+              const meta = CATEGORY_META[slug]; const Icon = meta?.icon; const label = slug === "All" ? "All" : (meta?.label || slug);
+              return (
+                <button key={slug} type="button" onClick={() => setChip(slug)} aria-pressed={chip === slug}
+                  className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition active:scale-95", chip === slug ? "border-ink bg-ink text-white" : "border-line bg-card hover:border-ink-muted")}>
+                  {Icon && <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}{label}
+                </button>
+              );
+            })}
+          </div>
+        </Reveal>
+
+        {storeQ.isLoading && (
+          <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" role="status" aria-label="Loading featured products">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="card-flat overflow-hidden p-0"><div className="skeleton aspect-square w-full rounded-none" /><div className="space-y-2 p-3"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-4 w-1/3" /></div></div>
             ))}
           </div>
-        </div>
+        )}
+        {storeQ.isError && !featured.length && !failedProducts && (
+          <div className="mt-6 rounded-card border border-line bg-elevated p-5 text-sm" role="alert">
+            <p className="font-semibold">We could not load the featured products.</p>
+            <p className="mt-1 text-ink-muted">Check your connection and try again.</p>
+            <button type="button" className="btn-outline btn-sm mt-3" onClick={() => storeQ.refetch()}>Try again</button>
+          </div>
+        )}
+        {shown.length && !storeQ.isLoading ? (
+          <motion.div layout className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+            <AnimatePresence mode="popLayout">
+              {shown.map((p) => (
+                <motion.div
+                  key={p.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.25 }}
+                  className="group relative"
+                >
+                  <ProductCard product={p} />
+                  <button type="button" onClick={() => quickAdd(p)} className="btn-primary btn-sm absolute inset-x-3 bottom-3 opacity-0 shadow-e2 transition focus:opacity-100 group-hover:opacity-100">Add to cart</button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        ) : !storeQ.isLoading && !storeQ.isError && (
+          <p className="mt-6 text-sm text-ink-muted">No products in this category yet. <Link to="/shop" className="font-semibold underline">Browse the shop</Link>.</p>
+        )}
       </section>
 
-      {recommended.length > 0 && <Rail title="Recommended for you" eyebrow="Picked for you" products={recommended} to="/shop" />}
+      {/* ---------- Why choose Baraka ---------- */}
+      <section className="section" aria-labelledby="why-heading">
+        <Reveal>
+          <Eyebrow>Why Baraka</Eyebrow>
+          <h2 id="why-heading" className="h2">Why choose Baraka</h2>
+        </Reveal>
+        <Stagger className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {TRUST.map((t) => {
+            const Icon = t.icon;
+            return (
+              <StaggerItem key={t.title}>
+                <div className="card h-full transition hover:-translate-y-0.5 hover:shadow-e2">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
+                  <h3 className="mt-4 font-display text-base font-bold">{t.title}</h3>
+                  <p className="mt-1 text-sm text-ink-muted">{t.text}</p>
+                </div>
+              </StaggerItem>
+            );
+          })}
+        </Stagger>
+      </section>
 
-      {recent.length > 0 && (
-        <section className="section">
-          <div className="mb-3 flex items-end justify-between"><h2 className="text-xl font-extrabold tracking-tight md:text-2xl">Recently viewed</h2><Link to="/shop" className="text-sm font-bold text-brand hover:underline">Continue shopping</Link></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{recent.slice(0, 4).map((p) => <ProductCard key={p.id} p={p} />)}</div>
-        </section>
-      )}
+      <TestimonialsSection />
+      <FaqSection />
 
-      {s.brands.length > 0 && (
-        <section className="section">
-          <h2 className="mb-3 text-xl font-extrabold tracking-tight md:text-2xl">Popular brands</h2>
-          <div className="flex flex-wrap gap-2">{s.brands.map((b) => <Link key={b.id} to={`/shop?brand=${b.id}`} className="rounded-card border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink-muted shadow-e1 transition hover:-translate-y-0.5 hover:border-brand hover:text-brand">{b.name}</Link>)}</div>
-        </section>
-      )}
-
-      {s.services.length > 0 && (
-        <section className="section">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div><p className="text-2xs font-bold uppercase tracking-wider text-brand">Need paperwork?</p><h2 className="text-xl font-extrabold tracking-tight md:text-2xl">Digital services</h2></div>
-            <Link to="/services" className="flex items-center gap-1 text-sm font-bold text-brand hover:underline">All services <ArrowRight className="h-4 w-4" /></Link>
+      {/* ---------- Contact ---------- */}
+      <section className="section pb-4" aria-labelledby="contact-heading">
+        <Reveal className="card bg-elevated p-6 md:p-8" >
+          <div style={{ boxShadow: "none" }}>
+            <Eyebrow>Contact</Eyebrow>
+            <h2 id="contact-heading" className="h2">Talk to us</h2>
+            <p className="max-w-xl text-sm">Questions about a product or a service? Call us, or send a message and we will reply.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {phone && <a href={`tel:${phone.replace(/\s/g, "")}`} className="btn-primary"><Phone className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> Call {phone}</a>}
+              {phone && <a href={waLink} target="_blank" rel="noreferrer" className="btn-outline"><MessageCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> WhatsApp</a>}
+              <Link to="/services" className="btn-ghost">Request a service</Link>
+            </div>
+            {settings.business_address && <p className="mt-4 text-sm text-ink-muted">{settings.business_address}</p>}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {s.services.slice(0, 6).map((v) => (
-              <Link key={v.id} to={`/services?service=${v.id}`} className="card group flex flex-col gap-1.5 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-e2">
-                <span className="grid h-10 w-10 place-items-center rounded-control bg-brand/10 text-brand"><FileText className="h-5 w-5" /></span>
-                <h3 className="font-bold group-hover:text-brand">{v.name}</h3>
-                <p className="line-clamp-2 text-sm text-ink-muted">{v.description}</p>
-                <p className="mt-auto pt-1 text-sm font-extrabold">From {money(v.price)}</p>
-              </Link>
-            ))}
-          </div>
-          <p className="mt-3 rounded-control border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-ink-muted">BARAKA is a private assistance service. It is not an official government platform.</p>
-        </section>
+        </Reveal>
+      </section>
+
+      {/* Floating WhatsApp / call button */}
+      {phone && (
+        <div className="float-contact fixed bottom-24 right-5 z-dropdown flex flex-col gap-2 lg:bottom-6">
+          <a href={waLink} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-e3 transition hover:bg-gray-700 active:scale-95"><MessageCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></a>
+          <a href={`tel:${phone.replace(/\s/g, "")}`} aria-label="Call Baraka"
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-card text-ink shadow-e3 transition hover:bg-elevated active:scale-95"><Phone className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></a>
+        </div>
       )}
 
-      {s.zones.length > 0 && (
-        <section className="section">
-          <h2 className="mb-3 text-xl font-extrabold tracking-tight md:text-2xl">Delivery across Rwanda</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {s.zones.map((z) => (
-              <div key={z.id} className="card-flat text-sm">
-                <h3 className="font-bold">{z.name}</h3>
-                <p className="text-ink-muted">{z.district}</p>
-                <p className="mt-2 font-extrabold text-brand">{money(z.fee)}</p>
-                <p className="text-xs text-ink-muted">About {z.etaDays} day{z.etaDays === 1 ? "" : "s"}{z.freeOver != null && ` · free over ${money(z.freeOver)}`}</p>
-                {z.codAllowed && <p className="mt-1 text-2xs font-bold text-success">Cash on delivery available</p>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {testimonials.length > 0 && (
-        <section className="section">
-          <h2 className="mb-3 text-xl font-extrabold tracking-tight md:text-2xl">Customer reviews</h2>
-          <div className="grid gap-3 md:grid-cols-3">
-            {testimonials.map((x) => (
-              <blockquote key={x.title} className="card-flat relative text-sm">
-                <span aria-hidden="true" className="absolute right-4 top-1 text-4xl font-black text-brand/15">”</span>
-                <p className="leading-relaxed text-ink-muted">{x.body}</p>
-                <footer className="mt-3 flex items-center gap-2 text-xs font-bold text-ink"><span className="grid h-7 w-7 place-items-center rounded-full bg-brand/10 text-brand">{x.title?.[0] ?? "C"}</span>{x.title}</footer>
-              </blockquote>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {!featured.length && !latest.length && !best.length && (
-        <div className="section"><Empty message="Products are being added. Check back soon." action={<Link to="/services" className="btn-primary btn-sm">Explore digital services</Link>} /></div>
-      )}
-
-      <span className="sr-only">{categoryCount} categories with products in featured listings</span>
-    </>
+      {/* Add-to-cart confirmation */}
+      <div aria-live="polite" className={cn("fixed bottom-24 left-1/2 z-toast -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-e3 transition", toast ? "opacity-100" : "pointer-events-none opacity-0")}>{toast}</div>
+    </div>
   );
+}
+
+function catalogueCountFallback(store) {
+  return (store.featured || []).length;
 }

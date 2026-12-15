@@ -1,36 +1,21 @@
 import { useState } from "react";
-import { BatteryCharging, Camera, Headphones, Laptop, Microwave, Package, Printer, Radio, Refrigerator, Smartphone, Speaker, Star, Tv, Watch } from "lucide-react";
+import { BatteryCharging, Flashlight, Lightbulb, Package, PlugZap, Radio, SlidersHorizontal, Smartphone, Star } from "lucide-react";
 import { cn } from "../lib/cn";
+import { productImageFor } from "../data/images";
 
 const RULES = [
   [/phone|smart|mobile|iphone|android|tecno|itel|infinix|samsung a|redmi/i, Smartphone],
-  [/laptop|computer|notebook|chromebook|macbook|hp|dell|lenovo/i, Laptop],
-  [/tv|television|screen|monitor|projector/i, Tv],
+  [/telecommand|remote/i, SlidersHorizontal],
+  [/solar|led light/i, Lightbulb],
+  [/torch|flashlight/i, Flashlight],
+  [/multi.?socket|plug|extension/i, PlugZap],
   [/radio|fm|am\//i, Radio],
   [/power ?bank|charger|battery|cable|adapter/i, BatteryCharging],
-  [/speaker|sound|soundbar|home theatre|subwoofer/i, Speaker],
-  [/camera|cctv|webcam|gopro/i, Camera],
-  [/print|scanner/i, Printer],
-  [/fridge|refrigerator|freezer/i, Refrigerator],
-  [/microwave|oven|cooker|kettle|iron|blender|fan|heater/i, Microwave],
-  [/earphone|headphone|earbud|headset/i, Headphones],
-  [/watch|smartwatch|band/i, Watch],
-];
-const PALETTES = [
-  "from-brand/15 to-brand/25 text-brand",
-  "from-accent/15 to-accent/25 text-accent",
-  "from-navy/10 to-navy/20 text-navy",
-  "from-warning/15 to-warning/25 text-warning",
-  "from-success/15 to-success/25 text-success",
 ];
 
 function iconFor(product) {
   const text = `${product?.category ?? ""} ${product?.name ?? ""}`;
   return RULES.find(([re]) => re.test(text))?.[1] ?? (product?.category ? Package : Package);
-}
-function paletteFor(product) {
-  const seed = String(product?.category ?? product?.name ?? "x").split("").reduce((n, c) => n + c.charCodeAt(0), 0);
-  return PALETTES[seed % PALETTES.length];
 }
 
 /**
@@ -38,15 +23,26 @@ function paletteFor(product) {
  * missing photos get a designed tile with the right category icon.
  */
 export function ProductImage({ product, src, alt, className, imgClass, priority = false, iconClass }) {
-  const [failed, setFailed] = useState(false);
-  const url = src ?? product?.imageUrl;
-  if (url && !failed) {
-    return <img src={url} alt={alt ?? product?.name ?? "Product"} loading={priority ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} className={cn("h-full w-full object-contain", imgClass, className)} />;
+  // Own photo first. If it fails and no matching online photo exists for this
+  // product type, show the icon tile rather than an unrelated photo.
+  const online = product ? productImageFor(product) : null;
+  const ownSrc = (src ?? product?.imageUrl) || null;
+  const sources = [ownSrc, online?.image, online?.fallback].filter((v, i, a) => v && a.indexOf(v) === i);
+  const altText = alt ?? (product?.name || "Product photo");
+  const [stage, setStage] = useState(0);
+  const url = sources[stage] ?? null;
+  if (url) {
+    return (
+      <span className={cn("relative block h-full w-full overflow-hidden bg-elevated", className)}>
+        <img src={url} alt={altText} loading={priority ? "eager" : "lazy"} decoding="async"
+          onError={() => setStage((s) => s + 1)}
+          className={cn("absolute inset-0 h-full w-full object-cover", imgClass)} />
+      </span>
+    );
   }
   const Icon = iconFor(product);
   return (
-    <div role="img" aria-label={alt ?? product?.name ?? "Product image"} className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br p-6", paletteFor(product), className)}>
-      <Icon className={cn("h-1/3 w-1/3 max-h-24 max-w-24 opacity-80", iconClass)} strokeWidth={1.4} aria-hidden="true" />
+    <div role="img" aria-label={alt ?? product?.name ?? "Product image"} className={cn("flex h-full w-full items-center justify-center bg-elevated p-6 text-ink-muted", className)}>      <Icon className={cn("h-1/3 w-1/3 max-h-6 max-w-6 h-6 w-6 opacity-80", iconClass)} strokeWidth={1.75} aria-hidden="true" />
     </div>
   );
 }

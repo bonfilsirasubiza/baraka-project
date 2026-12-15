@@ -84,20 +84,20 @@ export default function SearchBar({ autoFocus = false, onNavigate, variant = "he
 
   return (
     <div ref={wrap} className={cn("relative", className)}>
-      <form role="search" onSubmit={submit} className={cn("flex items-center gap-1 rounded-control border transition focus-within:ring-2 focus-within:ring-accent/50",
-        variant === "overlay" ? "border-line bg-card" : "border-white/15 bg-white/10 focus-within:border-accent/70 focus-within:bg-white/15")}>
-        <Search className={cn("ml-3 h-4 w-4 shrink-0", variant === "overlay" ? "text-ink-muted" : "text-slate-300")} aria-hidden="true" />
+      <form role="search" onSubmit={submit} className={cn("flex items-center gap-1 rounded-full border p-0.5 transition focus-within:ring-2 focus-within:ring-accent/50",
+        variant === "overlay" ? "border-line bg-card" : "border-line bg-card focus-within:border-ink")}>
+        <Search className={cn("ml-3 h-4 w-4 shrink-0", variant === "overlay" ? "text-ink-muted" : "text-ink-muted")} aria-hidden="true" />
         <input
           value={query} autoFocus={autoFocus}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           role="combobox" aria-expanded={showPanel} aria-controls={listId} aria-autocomplete="list" aria-label="Search products"
-          placeholder="Search phones, laptops, power banks…"
-          className={cn("h-10 w-full bg-transparent px-2 text-sm outline-none", variant === "overlay" ? "text-ink placeholder:text-ink-muted" : "text-white placeholder:text-slate-400")}
+          placeholder="Search phones, radios, power banks…"
+          className={cn("h-10 w-full bg-transparent px-2 text-sm outline-none", variant === "overlay" ? "text-ink placeholder:text-ink-muted" : "text-ink placeholder:text-ink-muted")}
         />
         {query && (
-          <button type="button" aria-label="Clear search" className={cn("p-1.5", variant === "overlay" ? "text-ink-muted" : "text-slate-300 hover:text-white")} onClick={() => { setQuery(""); setOpen(true); }}>
+          <button type="button" aria-label="Clear search" className={cn("p-1.5", variant === "overlay" ? "text-ink-muted" : "text-ink-muted hover:text-ink")} onClick={() => { setQuery(""); setOpen(true); }}>
             <X className="h-4 w-4" />
           </button>
         )}

@@ -32,7 +32,7 @@ function CountUp({ value, duration = 700, format }) {
 }
 
 const COUNT_ICON = { orders: ShoppingBag, order_count: ShoppingBag, customers: UsersIcon, customer_count: UsersIcon, products: Package, product_count: Package, pending: RefreshCw, pending_orders: RefreshCw, pending_deliveries: TrendingUp, low_stock: Warehouse };
-const toneMap = { blue: "bg-brand/10 text-brand", green: "bg-success/10 text-success", amber: "bg-warning/15 text-warning", cyan: "bg-accent/15 text-cyan-700", red: "bg-danger/10 text-danger" };
+const toneMap = { blue: "bg-brand/10 text-brand", green: "bg-success/10 text-success", amber: "bg-warning/15 text-warning", cyan: "bg-accent/15 text-cyan-700 dark:text-accent", red: "bg-danger/10 text-danger" };
 
 export function Dashboard() {
   const q = useApi("/admin/dashboard");
@@ -77,7 +77,7 @@ export function Dashboard() {
                 })}
                 {d.inventoryValue != null && (
                   <div className="card-flat">
-                    <div className="flex items-center justify-between"><span className="grid h-9 w-9 place-items-center rounded-control bg-accent/15 text-cyan-700"><TrendingUp className="h-[18px] w-[18px]" /></span><span className="text-2xs font-semibold text-ink-muted">Inventory value (cost)</span></div>
+                    <div className="flex items-center justify-between"><span className="grid h-9 w-9 place-items-center rounded-control bg-accent/15 text-cyan-700 dark:text-accent"><TrendingUp className="h-[18px] w-[18px]" /></span><span className="text-2xs font-semibold text-ink-muted">Inventory value (cost)</span></div>
                     <p className="mt-3 text-2xl font-extrabold tracking-tight">{money(d.inventoryValue)}</p>
                   </div>
                 )}
@@ -143,9 +143,9 @@ function SalesChart({ trend }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
           <defs>
-            <linearGradient id="barBrand" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgb(var(--c-blue))" stopOpacity={1} />
-              <stop offset="100%" stopColor="rgb(var(--c-cyan))" stopOpacity={0.75} />
+            <linearGradient id="barBrand" x1="0" y1="0" x2="0" y2="0">
+              <stop offset="0%" stopColor="rgb(var(--c-text))" stopOpacity={1} />
+              <stop offset="100%" stopColor="rgb(var(--c-muted))" stopOpacity={0.75} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} />
@@ -323,7 +323,7 @@ export function Users() {
             {roles.data.roles.map((r) => (
               <button key={r.id} type="button" disabled={!can("ROLE_MANAGE") || r.code === "SUPER_ADMIN"} onClick={() => { act.reset(); setModal({ type: "perms", role: r }); }}
                 className={cn("card-flat text-left transition", can("ROLE_MANAGE") && r.code !== "SUPER_ADMIN" ? "hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-e2" : "cursor-default opacity-90")}>
-                <div className="flex items-center justify-between gap-2"><b className="text-sm">{r.name}</b>{r.code === "SUPER_ADMIN" && <span className="rounded-full bg-accent/20 px-2 py-0.5 text-2xs font-bold text-cyan-700">Full access</span>}</div>
+                <div className="flex items-center justify-between gap-2"><b className="text-sm">{r.name}</b>{r.code === "SUPER_ADMIN" && <span className="rounded-full bg-accent/20 px-2 py-0.5 text-2xs font-bold text-cyan-700 dark:text-accent">Full access</span>}</div>
                 <p className="mt-1 text-2xs text-ink-muted">{r.code}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-brand"><ShieldCheck className="h-3.5 w-3.5" />{r.permissions ? r.permissions.split(",").filter(Boolean).length : 0} permission{r.permissions?.split(",").filter(Boolean).length === 1 ? "" : "s"}</p>
               </button>

@@ -106,6 +106,8 @@ public class CatalogController {
             case "price_asc" -> "coalesce(p.discount_price,p.price) ASC";
             case "price_desc" -> "coalesce(p.discount_price,p.price) DESC";
             case "name" -> "p.name ASC";
+            case "popular" -> "(SELECT coalesce(sum(oi.quantity),0) FROM order_items oi JOIN invoices v ON v.order_id=oi.order_id WHERE oi.product_id=p.id) DESC, p.id DESC";
+            case "rating" -> "(SELECT coalesce(avg(r.rating),0) FROM reviews r WHERE r.product_id=p.id) DESC, p.id DESC";
             default -> "p.created_at DESC, p.id DESC";
         };
         return ApiResponse.ok(db.page(CARD, from.toString(), order, page, size, args));
@@ -134,20 +136,30 @@ public class CatalogController {
     @GetMapping("/public/store")
     public ApiResponse<Map<String, Object>> store() {
         String live = " AND now()>=a.starts_at AND (a.ends_at IS NULL OR now()<a.ends_at)";
-        return ApiResponse.ok(Map.of(
-                "categories", db.list("SELECT id,name,slug,parent_id FROM categories WHERE active ORDER BY sort_order,name"),
-                "brands", db.list("SELECT id,name FROM brands WHERE active ORDER BY name"),
-                "zones", db.list("SELECT id,name,district,fee,free_over,eta_days,cod_allowed FROM delivery_zones WHERE active ORDER BY fee"),
-                "services", db.list("SELECT id,name,institution,description,price,official_url FROM digital_services WHERE active ORDER BY name"),
-                "featured", db.list(CARD + " " + FROM + " AND p.featured ORDER BY p.id DESC LIMIT 8"),
-                "latest", db.list(CARD + " " + FROM + " ORDER BY p.created_at DESC,p.id DESC LIMIT 8"),
-                "bestSellers", db.list(CARD + " " + FROM + " AND EXISTS(SELECT 1 FROM order_items oi JOIN invoices v ON v.order_id=oi.order_id "
-                        + "WHERE oi.product_id=p.id) ORDER BY (SELECT sum(quantity) FROM order_items oi JOIN invoices v ON v.order_id=oi.order_id "
-                        + "WHERE oi.product_id=p.id) DESC LIMIT 8"),
-                "content", db.list("SELECT slot,title,body,image_url FROM cms_content WHERE active ORDER BY sort_order"),
-                "ads", db.list("SELECT a.id,a.headline,a.message,a.image_url,a.placement,a.product_id FROM advertising_campaigns a "
-                        + "WHERE a.status='PUBLISHED'" + live + " ORDER BY a.priority DESC LIMIT 10"),
-                "settings", db.list("SELECT key,value FROM system_settings WHERE key IN ('business_name','business_address','business_phone')")));
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("categories", db.list("SELECT id,name,slug,parent_id FROM categories WHERE active ORDER BY sort_order,name"));
+        out.put("brands", db.list("SELECT id,name FROM brands WHERE active ORDER BY name"));
+        out.put("zones", db.list("SELECT id,name,district,fee,free_over,eta_days,cod_allowed FROM delivery_zones WHERE active ORDER BY fee"));
+        out.put("services", db.list("SELECT id,name,institution,description,price,official_url FROM digital_services WHERE active ORDER BY name"));
+        out.put("featured", db.list(CARD + " " + FROM + " AND p.featured ORDER BY p.id DESC LIMIT 8"));
+        out.put("latest", db.list(CARD + " " + FROM + " ORDER BY p.created_at DESC,p.id DESC LIMIT 8"));
+        out.put("bestSellers", db.list(CARD + " " + FROM + " AND EXISTS(SELECT 1 FROM order_items oi JOIN invoices v ON v.order_id=oi.order_id "
+                + "WHERE oi.product_id=p.id) ORDER BY (SELECT sum(quantity) FROM order_items oi JOIN invoices v ON v.order_id=oi.order_id "
+                + "WHERE oi.product_id=p.id) DESC LIMIT 8"));
+        out.put("content", db.list("SELECT slot,title,body,image_url FROM cms_content WHERE active ORDER BY sort_order"));
+        out.put("ads", db.list("SELECT a.id,a.headline,a.message,a.image_url,a.placement,a.product_id FROM advertising_campaigns a "
+                + "WHERE a.status='PUBLISHED'" + live + " ORDER BY a.priority DESC LIMIT 10"));
+        // Automatic, code-less offers only: these apply at checkout without a coupon code, so the shop may show their countdown.
+        out.put("promotions", db.list("SELECT id,name,kind,value,scope,min_order,max_discount,starts_at,ends_at FROM promotions "
+                + "WHERE active AND code IS NULL AND now()>=starts_at AND (ends_at IS NULL OR now()<ends_at) "
+                + "ORDER BY priority DESC, ends_at NULLS LAST LIMIT 6"));
+        out.put("stats", Map.of(
+                "customers", db.value(Long.class, "SELECT count(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE r.code='CUSTOMER'"),
+                "servicesDone", db.value(Long.class, "SELECT count(*) FROM service_requests WHERE status='COMPLETED'"),
+                "products", db.value(Long.class, "SELECT count(*) FROM products WHERE published AND active")));
+        out.put("productsTotal", out.get("stats") instanceof Map<?, ?> m ? m.get("products") : 0);
+        out.put("settings", db.list("SELECT key,value FROM system_settings WHERE key IN ('business_name','business_address','business_phone')"));
+        return ApiResponse.ok(out);
     }
 
     /** First-party ad tracking: one event per visitor per day, bots ignored, no raw IP stored. */

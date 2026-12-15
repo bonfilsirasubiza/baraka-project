@@ -6,9 +6,9 @@ const ThemeContext = createContext(null);
 function read() {
   try {
     const v = localStorage.getItem(KEY);
-    return ["light", "dark", "system"].includes(v) ? v : "system";
+    return ["light", "dark", "system"].includes(v) ? v : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 function apply(pref) {

@@ -66,12 +66,14 @@ export const Alert = ({ action, success }) => (
 );
 
 /* ---------- Badge ---------- */
+export const Eyebrow = ({ children, className }) => (<p className={cn("eyebrow", className)}>{children}</p>);
+
 const tones = {
   green: "bg-success/12 text-success",
   red: "bg-danger/12 text-danger",
   amber: "bg-warning/15 text-warning",
-  blue: "bg-brand/10 text-brand",
-  cyan: "bg-accent/15 text-navy dark:text-accent",
+  blue: "bg-elevated text-ink",
+  cyan: "bg-elevated text-ink",
   grey: "bg-elevated text-ink-muted",
 };
 const toneOf = (s) =>
@@ -145,13 +147,18 @@ export function Modal({ title, onClose, children, size = "md" }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
-    if (d?.showModal && !d.open) d.showModal();
-    else if (d && !d.open) d.setAttribute("open", "");
-    return () => { if (d?.open) d.close?.(); };
+    if (!d) return undefined;
+    if (d.showModal && !d.open) {
+      try { d.showModal(); } catch { d.setAttribute("open", ""); }
+    } else if (!d.open) d.setAttribute("open", "");
+    return () => { if (d.open) d.close?.(); };
   }, []);
   const width = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
+  // No native onClose handler: the effect cleanup calls close() when React re-runs effects in StrictMode,
+  // and the queued native "close" event would otherwise call onClose and shut the modal immediately.
+  // Escape is handled by onCancel, and the Close button calls onClose directly.
   return (
-    <dialog ref={ref} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose?.(); }} aria-label={title}
+    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose?.(); }} aria-label={title}
       className={cn("w-[min(95vw,100%)] rounded-modal border border-line bg-card p-0 text-ink shadow-e3 backdrop:bg-navy/60 backdrop:backdrop-blur-sm", width)}>
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <h2 className="text-base font-bold">{title}</h2>

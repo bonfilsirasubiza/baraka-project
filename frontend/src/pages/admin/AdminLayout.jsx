@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { BarChart3, Bell, Boxes, ClipboardList, CreditCard, FileSearch, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Package, PanelLeftClose, PanelLeftOpen, PlusCircle, Receipt, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Ticket, Truck, Users, Warehouse, X } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { cn } from "../../lib/cn";
@@ -63,7 +64,7 @@ function useAllowed() {
 function SidebarContent({ collapsed, onNavigate }) {
   const { can, isSuperAdmin } = useAuth();
   const allowed = useAllowed();
-  const link = ({ isActive }) => cn("group flex items-center gap-2.5 rounded-control px-3 py-2 text-sm font-semibold transition", isActive ? "bg-accent/15 text-white shadow-[inset_2px_0_0_rgb(var(--c-cyan))]" : "text-slate-300 hover:bg-white/5 hover:text-white", collapsed && "justify-center px-2");
+  const link = ({ isActive }) => cn("group flex items-center gap-2.5 rounded-control px-3 py-2 text-sm font-semibold transition", isActive ? "bg-elevated text-ink shadow-[inset_3px_0_0_rgb(var(--c-text))]" : "text-ink-muted hover:bg-elevated hover:text-ink", collapsed && "justify-center px-2");
   return (
     <div className="flex h-full flex-col overflow-y-auto p-3">
       {NAV_GROUPS.map((group) => {
@@ -71,7 +72,7 @@ function SidebarContent({ collapsed, onNavigate }) {
         if (!items.length) return null;
         return (
           <div key={group.label} className="mb-3">
-            {!collapsed && <p className="mb-1 px-3 text-2xs font-bold uppercase tracking-wider text-slate-500">{group.label}</p>}
+            {!collapsed && <p className="mb-1 px-3 text-2xs font-bold uppercase tracking-wider text-ink-muted">{group.label}</p>}
             <div className="space-y-0.5">
               {items.map(([path, label, , Icon]) => (
                 <NavLink key={path} end={!path} to={`/admin/${path}`} onClick={onNavigate} className={link} title={collapsed ? label : undefined}>
@@ -83,13 +84,13 @@ function SidebarContent({ collapsed, onNavigate }) {
         );
       })}
 
-      {!collapsed && <p className="mb-1 mt-2 px-3 text-2xs font-bold uppercase tracking-wider text-slate-500">Manage records</p>}
+      {!collapsed && <p className="mb-1 mt-2 px-3 text-2xs font-bold uppercase tracking-wider text-ink-muted">Manage records</p>}
       {RESOURCE_GROUPS.map(([group, names]) => {
         const items = names.filter((n) => RESOURCES[n] && can(RESOURCES[n].permission));
         if (!items.length) return null;
         return (
           <div key={group} className="mb-2">
-            {!collapsed && <p className="mb-0.5 px-3 text-2xs font-semibold text-slate-500">{group}</p>}
+            {!collapsed && <p className="mb-0.5 px-3 text-2xs font-semibold text-ink-muted">{group}</p>}
             <div className="space-y-0.5">
               {items.map((name) => {
                 const Icon = RESOURCE_ICON[name] ?? FileText;
@@ -106,9 +107,9 @@ function SidebarContent({ collapsed, onNavigate }) {
 
       <div className="mt-auto pt-4">
         {!collapsed && (
-          <div className="rounded-card border border-white/10 bg-white/5 p-3 text-xs text-slate-300">
-            <p className="flex items-center gap-1.5 font-bold text-white"><ShieldCheck className="h-3.5 w-3.5 text-accent" />{isSuperAdmin ? "Super Admin workspace" : "Staff workspace"}</p>
-            <p className="mt-1 text-slate-400">You only see the tools your role allows.</p>
+          <div className="rounded-card border border-line bg-elevated p-3 text-xs text-ink-muted">
+            <p className="flex items-center gap-1.5 font-bold text-ink"><ShieldCheck className="h-3.5 w-3.5 text-ink-muted" />{isSuperAdmin ? "Super Admin workspace" : "Staff workspace"}</p>
+            <p className="mt-1 text-ink-muted">You only see the tools your role allows.</p>
           </div>
         )}
       </div>
@@ -141,22 +142,22 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-surface" data-admin-role={isSuperAdmin ? "super" : "staff"}>
-      {isSuperAdmin && <div className="h-1 w-full bg-gradient-to-r from-accent via-brand to-accent" aria-hidden="true" />}
+      {isSuperAdmin && <div className="h-1 w-full bg-ink" aria-hidden="true" />}
       <div className="flex min-h-screen">
         {/* Desktop sidebar */}
-        <aside className={cn("sticky top-0 hidden h-screen shrink-0 border-r border-white/10 bg-navy text-white transition-[width] duration-200 lg:block", collapsed ? "w-[4.25rem]" : "w-60")}>
+        <aside className={cn("sticky top-0 hidden h-screen shrink-0 border-r border-line bg-card text-ink transition-[width] duration-200 lg:block", collapsed ? "w-[4.25rem]" : "w-60")}>
           <div className="flex h-full flex-col">
-            <div className={cn("flex items-center justify-between gap-2 border-b border-white/10 px-3 py-3", collapsed && "justify-center px-2")}>
-              {collapsed ? <Logo light compact /> : (
+            <div className={cn("flex items-center justify-between gap-2 border-b border-line px-3 py-3", collapsed && "justify-center px-2")}>
+              {collapsed ? <Logo compact /> : (
                 <div className="flex min-w-0 items-center gap-2">
-                  <Logo light compact />
+                  <Logo compact />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-extrabold tracking-tight text-white">BARAKA <span className="text-accent">ADMIN</span></span>
-                    <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase leading-none", isSuperAdmin ? "bg-accent text-navy" : "bg-white/10 text-slate-300")}>{isSuperAdmin ? "Super Admin" : "Staff"}</span>
+                    <span className="block truncate text-xs font-extrabold tracking-tight text-ink">BARAKA <span className="text-ink-muted">ADMIN</span></span>
+                    <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase leading-none", isSuperAdmin ? "bg-ink text-white" : "bg-elevated text-ink-muted")}>{isSuperAdmin ? "Super Admin" : "Staff"}</span>
                   </span>
                 </div>
               )}
-              <button type="button" className="btn-icon h-8 w-8 text-slate-300 hover:bg-white/10 hover:text-white" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleCollapsed}>
+              <button type="button" className="btn-icon h-8 w-8 text-ink-muted" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleCollapsed}>
                 {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
               </button>
             </div>
@@ -167,11 +168,11 @@ export default function AdminLayout() {
         {/* Mobile sidebar */}
         {mobileOpen && (
           <div className="fixed inset-0 z-drawer lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
-            <div className="absolute inset-0 bg-navy/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-            <nav className="absolute left-0 top-0 flex h-full w-72 flex-col bg-navy text-white shadow-e3">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                <span className="flex items-center gap-2"><Logo light compact /><span className="text-xs font-extrabold">BARAKA <span className="text-accent">ADMIN</span></span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase", isSuperAdmin ? "bg-accent text-navy" : "bg-white/10 text-slate-300")}>{isSuperAdmin ? "Super" : "Staff"}</span></span>
-                <button type="button" className="btn-icon text-white" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X className="h-5 w-5" /></button>
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+            <nav className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-line bg-card text-ink shadow-e3">
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <span className="flex items-center gap-2"><Logo compact /><span className="text-xs font-extrabold">BARAKA <span className="text-ink-muted">ADMIN</span></span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase", isSuperAdmin ? "bg-ink text-white" : "bg-elevated text-ink-muted")}>{isSuperAdmin ? "Super" : "Staff"}</span></span>
+                <button type="button" className="btn-icon text-ink" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X className="h-5 w-5" /></button>
               </div>
               <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
             </nav>
@@ -215,13 +216,15 @@ export default function AdminLayout() {
           </header>
 
           <main className="min-w-0 flex-1 p-4 sm:p-6" id="main">
-            <Routes>
-              {PAGES.map(([path, perms, Page]) => (
-                <Route key={path} path={path || "/"} element={allowed(path, perms) ? <Page /> : <ErrorState message="You do not have permission to view this page." />} />
-              ))}
-              <Route path="manage/:name" element={<ResourcePage />} />
-              <Route path="*" element={<ErrorState message="Page not found." />} />
-            </Routes>
+            <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: "easeOut" }}>
+              <Routes>
+                {PAGES.map(([path, perms, Page]) => (
+                  <Route key={path} path={path || "/"} element={allowed(path, perms) ? <Page /> : <ErrorState message="You do not have permission to view this page." />} />
+                ))}
+                <Route path="manage/:name" element={<ResourcePage />} />
+                <Route path="*" element={<ErrorState message="Page not found." />} />
+              </Routes>
+            </motion.div>
           </main>
         </div>
       </div>

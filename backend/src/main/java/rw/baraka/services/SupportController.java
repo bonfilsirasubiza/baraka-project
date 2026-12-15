@@ -75,8 +75,8 @@ public class SupportController {
     @PutMapping("/tickets/{id}")
     public ApiResponse<Void> manage(@PathVariable long id, @RequestBody Manage m, @AuthenticationPrincipal AuthUser user) {
         if (!user.can("SUPPORT_HANDLE")) throw ApiException.forbidden();
-        db.update("UPDATE support_tickets SET status=coalesce(?,status), priority=coalesce(?,priority), assigned_to=coalesce(?,assigned_to) WHERE id=?",
-                m.status(), m.priority(), m.assignedTo(), id);
+        if (db.update("UPDATE support_tickets SET status=coalesce(?,status), priority=coalesce(?,priority), assigned_to=coalesce(?,assigned_to) WHERE id=?",
+                m.status(), m.priority(), m.assignedTo(), id) == 0) throw ApiException.notFound();
         return ApiResponse.done("Updated");
     }
 
