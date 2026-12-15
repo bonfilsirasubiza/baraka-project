@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Component, lazy, Suspense, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { BatteryCharging, Lightbulb } from "lucide-react";
 import { useCalmMotion } from "../lib/theme";
@@ -6,6 +6,23 @@ import SmartImage from "./SmartImage";
 import { CATEGORY_IMAGES } from "../data/images";
 
 const Hero3DScene = lazy(() => import("./Hero3DScene"));
+
+/* If the 3D file or WebGL fails, show a still phone photo. The page must never crash because of the hero. */
+class Hero3DErrorBoundary extends Component {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch() {}
+  render() { return this.state.hasError ? this.props.fallback : this.props.children; }
+}
+
+function StaticHeroImage() {
+  const phone = CATEGORY_IMAGES.smartphones;
+  return (
+    <div className="relative h-64 w-56 overflow-hidden rounded-card border border-line bg-elevated shadow-depth2 sm:h-72 sm:w-64" aria-hidden="true">
+      <SmartImage src={phone.image} fallback={phone.fallback} alt="" className="h-full w-full" />
+    </div>
+  );
+}
 
 /**
  * Hero 3D scene. On strong devices this loads the real React Three Fiber
@@ -50,20 +67,17 @@ export default function Hero3D() {
   const rotateX = useTransform(sy, [-0.5, 0.5], [10, -10]);
 
   if (calm) {
-    const phone = CATEGORY_IMAGES.smartphones;
-    return (
-      <div className="relative h-64 w-56 overflow-hidden rounded-card border border-line bg-elevated shadow-depth2 sm:h-72 sm:w-64" aria-hidden="true">
-        <SmartImage src={phone.image} fallback={phone.fallback} alt="" className="h-full w-full" />
-      </div>
-    );
+    return <StaticHeroImage />;
   }
 
   if (webgl) {
     return (
       <div className="relative h-72 w-72 sm:h-80 sm:w-80" role="img" aria-label="Interactive 3D model of a phone, power bank and solar lamp. Drag to rotate.">
-        <Suspense fallback={<Hero3DSkeleton />}>
-          <Hero3DScene />
-        </Suspense>
+        <Hero3DErrorBoundary fallback={<StaticHeroImage />}>
+          <Suspense fallback={<Hero3DSkeleton />}>
+            <Hero3DScene />
+          </Suspense>
+        </Hero3DErrorBoundary>
         <p className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap text-2xs font-semibold text-ink-muted">Drag to rotate</p>
       </div>
     );
