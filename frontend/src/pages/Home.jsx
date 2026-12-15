@@ -15,6 +15,8 @@ import SmartImage from "../components/SmartImage";
 import { AnimatedCounter, Reveal, Stagger, StaggerItem } from "../components/Reveal";
 import { TestimonialsSection, FaqSection } from "../components/HomeSections";
 import { SERVICE_IMAGES } from "../data/images";
+import TiltCard from "../components/TiltCard";
+import FlipCard from "../components/FlipCard";
 
 /* Kept electronics only — icons and labels for the category chips. */
 const CATEGORY_META = {
@@ -80,7 +82,7 @@ export default function Home() {
   const [pick, setPick] = useState("");
   const [guide, setGuide] = useState(null);
   const [toast, setToast] = useState("");
-  const [failedProducts, setFailedProducts] = useState(false);
+  const [failedProducts] = useState(false);
   const recentSearches = useSearchHistory();
 
   /* Live search suggestions and the wider catalogue for chips, from the real API. */
@@ -252,16 +254,18 @@ export default function Home() {
             const img = SERVICE_IMAGES[s.name] || SERVICE_IMAGES.Irembo;
             return (
               <StaggerItem key={s.key}>
-                <article className="card group flex h-full flex-col overflow-hidden p-0">
-                  <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" />
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
-                    <h3 className="mt-4 font-display text-base font-bold">{s.title}</h3>
-                    <p className="mt-1 text-sm text-ink-muted">{s.desc}</p>
-                    <p className="mt-2 text-xs font-medium text-ink-muted">Price depends on the service you need</p>
-                    <Link to="/services" className="btn-outline btn-sm mt-4 self-start">Request service</Link>
-                  </div>
-                </article>
+                <TiltCard max={8} className="rounded-card">
+                  <article className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-card shadow-depth1 transition-shadow duration-300 hover:shadow-depth3">
+                    <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" />
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink transition-transform duration-300 group-hover:-translate-y-0.5"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
+                      <h3 className="mt-4 font-display text-base font-bold">{s.title}</h3>
+                      <p className="mt-1 text-sm text-ink-muted">{s.desc}</p>
+                      <p className="mt-2 text-xs font-medium text-ink-muted">Price depends on the service you need</p>
+                      <Link to="/services" className="btn-outline btn-sm mt-4 self-start">Request service</Link>
+                    </div>
+                  </article>
+                </TiltCard>
               </StaggerItem>
             );
           })}
@@ -339,11 +343,20 @@ export default function Home() {
             const Icon = t.icon;
             return (
               <StaggerItem key={t.title}>
-                <div className="card h-full transition hover:-translate-y-0.5 hover:shadow-e2">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
-                  <h3 className="mt-4 font-display text-base font-bold">{t.title}</h3>
-                  <p className="mt-1 text-sm text-ink-muted">{t.text}</p>
-                </div>
+                <FlipCard
+                  label={t.title}
+                  front={(<>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
+                    <h3 className="mt-4 font-display text-base font-bold">{t.title}</h3>
+                    <p className="mt-auto text-xs font-semibold text-ink-muted">Tap or press Enter to see more</p>
+                  </>)}
+                  back={(<>
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-ink"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
+                    <h3 className="mt-4 font-display text-base font-bold">{t.title}</h3>
+                    <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">{t.text}</p>
+                    <p className="text-xs font-semibold text-ink-muted">Tap again to flip back</p>
+                  </>)}
+                />
               </StaggerItem>
             );
           })}

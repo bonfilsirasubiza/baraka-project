@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, ClipboardList, Cog, FileText, Landmark,
+  AlertCircle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Cog, FileText, Landmark,
   Loader2, MessageSquare, Receipt, Send, ShieldCheck, Wallet, Wrench,
 } from "lucide-react";
 import { api, useApi, useAction } from "../lib/api";
@@ -14,6 +14,8 @@ import { Badge, Empty, ErrorState, Loading, Modal, PageHeader, Query, Stepper, T
 import { Form } from "../components/Form";
 import SmartImage from "../components/SmartImage";
 import { SERVICE_IMAGES } from "../data/images";
+import TiltCard from "../components/TiltCard";
+import { Stagger, StaggerItem, Reveal } from "../components/Reveal";
 
 /* The only services shown. Kept in sync with the database (digital_services).
    The list is easy to extend: add one service in the database and one line here.
@@ -144,14 +146,16 @@ export function Services() {
           const listed = SERVICE_META.map((m) => (s.services || []).find((v) => v.name === m.name)).filter(Boolean);
           return listed.length === 0 ? <Empty icon={FileText} message="Services are being updated. Contact support for help." /> : (
           <>
-            <div id="services-list" className="grid scroll-mt-32 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Stagger id="services-list" className="grid scroll-mt-32 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listed.map((v) => {
                 const meta = metaFor(v.name); const Icon = meta.icon;
                 return (
-                  <article key={v.id} className="card group flex flex-col overflow-hidden p-0">
+                  <StaggerItem key={v.id}>
+                  <TiltCard max={8} className="rounded-card">
+                  <article className="card group flex h-full flex-col overflow-hidden p-0 shadow-depth1 hover:shadow-depth3">
                     {(() => { const img = SERVICE_IMAGES[v.name]; return img ? <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" /> : null; })()}
                     <div className="flex flex-1 flex-col p-5">
-                    <span className="grid h-12 w-12 place-items-center rounded-full bg-elevated text-ink"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
+                    <span className="grid h-12 w-12 place-items-center rounded-full bg-elevated text-ink transition-transform duration-300 group-hover:-translate-y-0.5"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
                     <h2 className="mt-3 text-base font-bold">{v.name}</h2>
                     <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">{meta.desc || v.description}</p>
                     <p className="mt-2 text-xs font-medium text-ink-muted">Price depends on the service you need</p>
@@ -161,12 +165,14 @@ export function Services() {
                     </div>
                     </div>
                   </article>
+                  </TiltCard>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </Stagger>
             <section className="mt-8 grid gap-3 md:grid-cols-3">
-              {[["1. Send your request", "Choose a service and tell us what you need. We confirm the price with you."], ["2. Upload documents", "Add clear photos or PDFs on your request page if we ask for them."], ["3. We do the work", "We keep you updated by phone until it is done."]].map(([t, d]) => (
-                <div key={t} className="card-flat"><p className="font-bold">{t}</p><p className="mt-1 text-sm text-ink-muted">{d}</p></div>
+              {[["1. Send your request", "Choose a service and tell us what you need. We confirm the price with you."], ["2. Upload documents", "Add clear photos or PDFs on your request page if we ask for them."], ["3. We do the work", "We keep you updated by phone until it is done."]].map(([t, d], i) => (
+                <Reveal key={t} delay={i * 0.1} className="h-full"><div className="card-flat h-full shadow-depth1"><p className="font-bold">{t}</p><p className="mt-1 text-sm text-ink-muted">{d}</p></div></Reveal>
               ))}
             </section>
           </>
@@ -180,7 +186,7 @@ export function Services() {
 function Check({ title, url, codeLabel, icon: Icon, hint, render }) {
   const look = useAction((v) => api.post(url, v));
   return (
-    <div className="card-flat">
+    <div className="card-flat h-full shadow-depth1 transition hover:shadow-depth2">
       <h2 className="flex items-center gap-2 text-base font-bold"><Icon className="h-5 w-5 text-brand" />{title}</h2>
       {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
       <div className="mt-3">
@@ -260,25 +266,25 @@ export function Support() {
     <>
       <PageHeader eyebrow="We are here to help" title="Support center" subtitle="Check a repair or warranty, or talk to our team." />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Check title="Repair progress" url="/public/repair-status" codeLabel="Repair reference" icon={Wrench} hint="Enter the reference on your repair receipt."
-          render={(d) => <><b>{d.device}</b>: {d.status?.replace(/_/g, " ").toLowerCase()}, repair cost {money(d.cost)}.</>} />
-        <Check title="Warranty check" url="/public/warranty-status" codeLabel="Serial number" icon={ShieldCheck} hint="Find the serial number on the product box or receipt."
-          render={(d) => <><b>{d.name}</b>: {d.active ? "under warranty until" : "warranty ended"} {d.endsOn}.</>} />
-      </div>
+      <Stagger className="grid gap-4 md:grid-cols-2">
+        <StaggerItem className="h-full"><Check title="Repair progress" url="/public/repair-status" codeLabel="Repair reference" icon={Wrench} hint="Enter the reference on your repair receipt."
+          render={(d) => <><b>{d.device}</b>: {d.status?.replace(/_/g, " ").toLowerCase()}, repair cost {money(d.cost)}.</>} /></StaggerItem>
+        <StaggerItem className="h-full"><Check title="Warranty check" url="/public/warranty-status" codeLabel="Serial number" icon={ShieldCheck} hint="Find the serial number on the product box or receipt."
+          render={(d) => <><b>{d.name}</b>: {d.active ? "under warranty until" : "warranty ended"} {d.endsOn}.</>} /></StaggerItem>
+      </Stagger>
 
       <section className="mt-8">
         <h2 className="h2">Talk to support</h2>
         {user ? (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-            <div className="card-flat">
+            <Reveal className="card-flat shadow-depth1">
               <h3 className="mb-1 flex items-center gap-2 font-bold"><MessageSquare className="h-4 w-4 text-brand" />Open a ticket</h3>
               <p className="mb-3 text-xs text-ink-muted">Tell us what happened. We reply during working hours.</p>
               <Form key={create.submittedAt} action={create} submitLabel="Send ticket" onSubmit={(v) => create.mutate(v)} fields={[
                 { name: "subject", label: "Subject", required: true, wide: true },
                 { name: "body", label: "How can we help?", type: "textarea", required: true, wide: true },
               ]} />
-            </div>
+            </Reveal>
             <div>
               <h3 className="mb-2 font-bold">My tickets</h3>
               <Tickets />
@@ -289,20 +295,26 @@ export function Support() {
         )}
       </section>
 
-      <section className="mt-10 grid gap-4 md:grid-cols-3">
-        <article id="delivery" className="card-flat scroll-mt-36 text-sm">
+      <Stagger className="mt-10 grid gap-4 md:grid-cols-3">
+        <StaggerItem className="h-full">
+        <article id="delivery" className="card-flat h-full scroll-mt-36 text-sm shadow-depth1">
           <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><CheckCircle2 className="h-5 w-5 text-brand" />Delivery information</h2>
           <p className="text-ink-muted">We deliver from our Huye store to districts across Rwanda. Fees and delivery times depend on your zone and are shown at checkout before you pay. For deliveries you receive a code: give it to the rider only after you receive your goods.</p>
         </article>
-        <article id="privacy" className="card-flat scroll-mt-36 text-sm">
+        </StaggerItem>
+        <StaggerItem className="h-full">
+        <article id="privacy" className="card-flat h-full scroll-mt-36 text-sm shadow-depth1">
           <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><ShieldCheck className="h-5 w-5 text-brand" />Privacy</h2>
           <p className="text-ink-muted">We keep your personal data private and use it only to process orders and requests. You can download your data or ask us to delete your account from the Profile &amp; privacy tab in your account. We never ask for account passwords for Irembo, RRA or other services.</p>
         </article>
-        <article id="terms" className="card-flat scroll-mt-36 text-sm">
+        </StaggerItem>
+        <StaggerItem className="h-full">
+        <article id="terms" className="card-flat h-full scroll-mt-36 text-sm shadow-depth1">
           <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><FileText className="h-5 w-5 text-brand" />Terms of service</h2>
           <p className="text-ink-muted">Prices are shown in RWF. Stock, discounts and totals are confirmed when you place an order. Digital services are an assistance service by BARAKA; official institution fees are separate. BARAKA is not an official government platform.</p>
         </article>
-      </section>
+        </StaggerItem>
+      </Stagger>
     </>
   );
 }

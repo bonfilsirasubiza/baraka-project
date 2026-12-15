@@ -34,13 +34,15 @@ export const GridSkeleton = ({ count = 8 }) => (
   </div>
 );
 
-export const Empty = ({ message = "Nothing here yet.", action, icon: Icon = Inbox }) => (
-  <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-line bg-card/60 px-4 py-12 text-center text-sm text-ink-muted">
-    <span className="grid h-12 w-12 place-items-center rounded-full bg-elevated"><Icon className="h-6 w-6" aria-hidden="true" /></span>
-    <p className="max-w-sm">{message}</p>
-    {action}
-  </div>
-);
+export function Empty({ message = "Nothing here yet.", action, icon: Icon = Inbox }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: "easeOut" }} className="flex flex-col items-center gap-3 rounded-card border border-dashed border-line bg-card/60 px-4 py-12 text-center text-sm text-ink-muted">
+      <motion.span animate={{ y: [0, -4, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }} className="grid h-12 w-12 place-items-center rounded-full bg-elevated"><Icon className="h-6 w-6" aria-hidden="true" /></motion.span>
+      <p className="max-w-sm">{message}</p>
+      {action}
+    </motion.div>
+  );
+}
 export const EmptyState = Empty;
 
 export const ErrorState = ({ message, retry }) => (
@@ -159,7 +161,7 @@ export function Modal({ title, onClose, children, size = "md" }) {
   // Escape is handled by onCancel, and the Close button calls onClose directly.
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose?.(); }} aria-label={title}
-      className={cn("w-[min(95vw,100%)] rounded-modal border border-line bg-card p-0 text-ink shadow-e3 backdrop:bg-navy/60 backdrop:backdrop-blur-sm", width)}>
+      className={cn("w-[min(95vw,100%)] rounded-modal border border-line bg-card/95 p-0 text-ink shadow-depth3 backdrop:bg-navy/60 backdrop:backdrop-blur-sm", width)}>
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <h2 className="text-base font-bold">{title}</h2>
         <button type="button" className="btn-icon h-8 w-8" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button>
@@ -193,7 +195,7 @@ export function Drawer({ open, onClose, title, children, side = "right", footer 
           <motion.div className="absolute inset-0 bg-navy/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.aside ref={panel} tabIndex={-1} role="document"
             initial={{ x: side === "right" ? "100%" : "-100%" }} animate={{ x: 0 }} exit={{ x: side === "right" ? "100%" : "-100%" }} transition={{ type: "tween", duration: 0.25, ease: "easeOut" }}
-            className={cn("absolute top-0 flex h-full w-[min(92vw,26rem)] flex-col bg-card shadow-e3", side === "right" ? "right-0" : "left-0")}>
+            className={cn("glass-panel absolute top-0 flex h-full w-[min(92vw,26rem)] flex-col border-line shadow-depth3", side === "right" ? "right-0 border-l" : "left-0 border-r")}>
             <header className="flex items-center justify-between border-b border-line px-5 py-4">
               <h2 className="text-base font-bold">{title}</h2>
               <button type="button" className="btn-icon h-8 w-8" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button>

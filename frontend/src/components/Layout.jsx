@@ -14,6 +14,7 @@ import { Avatar, Drawer, Dropdown, Empty } from "./ui";
 import SearchBar from "./SearchBar";
 import CartDrawer from "./CartDrawer";
 import CompareTray from "./CompareTray";
+import ScrollProgress from "./ScrollProgress";
 
 export const Logo = ({ light = false, compact = false }) => (
   <Link to="/" className="group flex shrink-0 items-center gap-2.5 font-display font-extrabold tracking-tight" aria-label="BARAKA RWANDA home">
@@ -215,7 +216,7 @@ function Header() {
             <button type="button" className="btn-icon text-ink-muted md:hidden" aria-label="Search products" onClick={() => setMobileSearch(true)}><Search className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>
             <div className="hidden sm:block"><LanguageSwitcher dark /></div>
             <div className="hidden sm:block"><ThemeToggle dark /></div>
-            <button type="button" onClick={() => navigate("/cart")} className="relative flex items-center gap-2 rounded-control px-2 py-1.5 transition hover:bg-elevated" aria-label={`Cart, ${count} items`}>
+            <button type="button" data-cart-target="true" onClick={() => navigate("/cart")} className="relative flex items-center gap-2 rounded-control px-2 py-1.5 transition hover:bg-elevated" aria-label={`Cart, ${count} items`}>
               <span className="relative">
                 <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
                 {count > 0 && <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[10px] font-extrabold text-white shadow" aria-live="polite">{count}</span>}
@@ -405,7 +406,7 @@ function MobileBottomNav() {
         <NavLink to="/" end className={item}><HomeIcon className="h-5 w-5" />Home</NavLink>
         <NavLink to="/shop" className={item}><ShoppingBag className="h-5 w-5" />Shop</NavLink>
         <NavLink to="/services" className={item}><Sparkles className="h-5 w-5" />Services</NavLink>
-        <NavLink to="/cart" className={item}>
+                    <NavLink to="/cart" data-cart-target="true" className={item}>
           <span className="relative"><ShoppingCart className="h-5 w-5" strokeWidth={1.75} />{count > 0 && <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[9px] font-bold text-white">{count}</span>}</span>Cart
         </NavLink>
         <NavLink to={user ? "/account" : "/login"} className={item}><User className="h-5 w-5" />{user ? "Account" : "Sign in"}</NavLink>
@@ -419,9 +420,10 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only z-toast rounded-control bg-card px-4 py-2 font-semibold text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <ScrollProgress />
       <Header />
       <main id="main" tabIndex={-1} className="page-wrap flex-1 py-6 pb-28 outline-none lg:pb-10">
-        <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}>
+        <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: "easeOut" }}>
           <Outlet />
         </motion.div>
       </main>

@@ -10,6 +10,9 @@ import { cn } from "../lib/cn";
 import { Alert, Avatar, Badge, Breadcrumbs, ConfirmDialog, Empty, ErrorState, Loading, Query, Table } from "../components/ui";
 import { Form } from "../components/Form";
 import { Tickets } from "./Services";
+import { motion, AnimatePresence } from "framer-motion";
+import TiltCard from "../components/TiltCard";
+import { AnimatedCounter, Stagger, StaggerItem } from "../components/Reveal";
 
 const TABS = [
   ["overview", "Overview", LayoutDashboard], ["orders", "My orders", Package], ["requests", "Service requests", Sparkles],
@@ -27,11 +30,18 @@ function StatCard({ label, value, icon: Icon, tone = "brand", to, onOpen }) {
   const body = (
     <>
       <span className={cn("grid h-10 w-10 place-items-center rounded-control", tone === "brand" && "bg-brand/10 text-brand", tone === "success" && "bg-success/10 text-success", tone === "warning" && "bg-warning/15 text-warning", tone === "accent" && "bg-accent/15 text-cyan-700 dark:text-accent")}><Icon className="h-5 w-5" /></span>
-      <span><span className="block text-xs font-semibold text-ink-muted">{label}</span><span className="block text-xl font-extrabold tracking-tight">{value}</span></span>
+      <span><span className="block text-xs font-semibold text-ink-muted">{label}</span><span className="block text-xl font-extrabold tracking-tight"><AnimatedCounter value={Number(value) || 0} /></span></span>
     </>
   );
-  return to || onOpen ? <button type="button" onClick={onOpen} className="card-flat flex items-center gap-3 text-left transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-e2">{body}</button>
-    : <div className="card-flat flex items-center gap-3">{body}</div>;
+  return to || onOpen ? (
+    <TiltCard max={5} className="rounded-card">
+      <button type="button" onClick={onOpen} className="card-flat flex h-full w-full items-center gap-3 text-left shadow-depth1 transition hover:shadow-depth2">{body}</button>
+    </TiltCard>
+  ) : (
+    <TiltCard max={5} className="rounded-card">
+      <div className="card-flat flex h-full items-center gap-3 shadow-depth1">{body}</div>
+    </TiltCard>
+  );
 }
 
 function OrdersTable({ orders, compact }) {
@@ -104,12 +114,12 @@ function Overview({ orders, requests, notes, profile, setTab }) {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total orders" value={orders.length} icon={Package} onOpen={() => setTab("orders")} />
-        <StatCard label="Pending orders" value={pending} icon={Truck} tone="warning" onOpen={() => setTab("orders")} />
-        <StatCard label="Completed orders" value={completed} icon={ShieldCheck} tone="success" onOpen={() => setTab("orders")} />
-        <StatCard label="Active service requests" value={active} icon={Sparkles} tone="accent" onOpen={() => setTab("requests")} />
-      </div>
+      <Stagger className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StaggerItem><StatCard label="Total orders" value={orders.length} icon={Package} onOpen={() => setTab("orders")} /></StaggerItem>
+        <StaggerItem><StatCard label="Pending orders" value={pending} icon={Truck} tone="warning" onOpen={() => setTab("orders")} /></StaggerItem>
+        <StaggerItem><StatCard label="Completed orders" value={completed} icon={ShieldCheck} tone="success" onOpen={() => setTab("orders")} /></StaggerItem>
+        <StaggerItem><StatCard label="Active service requests" value={active} icon={Sparkles} tone="accent" onOpen={() => setTab("requests")} /></StaggerItem>
+      </Stagger>
 
       <section>
         <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Recent orders</h2><button type="button" className="text-sm font-bold text-brand hover:underline" onClick={() => setTab("orders")}>View all</button></div>
@@ -247,14 +257,16 @@ export function Account() {
 
         <div className="min-w-0">
           {loading ? <Loading /> : (
-            <>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease: "easeOut" }}>
               {tab === "overview" && <Overview orders={orders.data} requests={requests.data} notes={notes.data} profile={profile.data} setTab={setTab} />}
               {tab === "orders" && <section><h2 className="mb-3 text-lg font-bold">My orders</h2><OrdersTable orders={orders.data} /></section>}
               {tab === "requests" && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Digital service requests</h2><Link to="/services" className="btn-primary btn-sm">New request</Link></div><RequestsTable requests={requests.data} /></section>}
               {tab === "notifications" && <Notifications notes={notes.data} read={read} />}
               {tab === "support" && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Support tickets</h2><Link to="/support" className="btn-primary btn-sm">Open support page</Link></div><Tickets /></section>}
               {tab === "profile" && <Profile profile={profile.data} save={save} logout={logout} />}
-            </>
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
       </div>

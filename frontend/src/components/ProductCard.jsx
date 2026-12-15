@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Bell, Eye, Heart, Minus, Plus, ShieldCheck, ShoppingCart, Star } from "lucide-react";
@@ -6,12 +6,14 @@ import { toast } from "sonner";
 import { cart, cartDrawer } from "../lib/cart";
 import { compare, useCompare } from "../lib/client";
 import { money, percentOff, stockLabel } from "../lib/format";
-import { useCalmMotion } from "../lib/theme";
 import { useApi } from "../lib/api";
 import { useWishlistToggle } from "../lib/wishlist";
 import { cn } from "../lib/cn";
 import { Badge, Modal, Query } from "./ui";
 import { ProductImage, RatingStars } from "./ProductImage";
+import TiltCard from "./TiltCard";
+import FloatImage from "./FloatImage";
+import { useFlyToCart } from "./FlyToCart";
 
 const CONDITION_TONE = { NEW: "blue", USED: "amber", REFURBISHED: "cyan" };
 
@@ -28,22 +30,12 @@ export function addToCart(product, quantity = 1) {
 /** Premium card used across the shop, homepage, wishlist, compare and quick view. */
 export default function ProductCard({ p, product, variant = "grid", priority = false }) {
   const item = product ?? p;
-  const calm = useCalmMotion();
-  const ref = useRef(null);
   const { toggle, isWished } = useWishlistToggle();
   const { has, toggle: toggleCompare, ids } = useCompare();
   const [quick, setQuick] = useState(false);
+  const { fly, layer } = useFlyToCart();
   const stock = stockLabel(item.available);
   const off = percentOff(item.price, item.discountPrice);
-
-  const tilt = (e) => {
-    if (calm || variant !== "grid" || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    ref.current.style.transform = `perspective(900px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg) translateY(-4px)`;
-  };
-  const untilt = () => { if (ref.current) ref.current.style.transform = ""; };
 
   const wishBtn = (
     <button type="button" aria-label={isWished(item.id) ? `Remove ${item.name} from wishlist` : `Add ${item.name} to wishlist`} aria-pressed={isWished(item.id)}
@@ -67,7 +59,7 @@ export default function ProductCard({ p, product, variant = "grid", priority = f
         <Link to={`/product/${item.id}`} className="relative block h-24 w-24 shrink-0 overflow-hidden rounded-control bg-elevated">
           <ProductImage product={item} className="transition duration-300 hover:scale-105" />
         </Link>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-col">
           <p className="truncate text-2xs font-semibold uppercase tracking-wide text-ink-muted">{item.brand || item.category}</p>
           <Link to={`/product/${item.id}`} className="line-clamp-2 text-sm font-semibold hover:text-brand">{item.name}</Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -76,22 +68,27 @@ export default function ProductCard({ p, product, variant = "grid", priority = f
             {!stock.inStock && <Badge value="OUT OF STOCK" />}
           </div>
           <div className="mt-auto flex items-center gap-2 pt-1">
-            <button type="button" className="btn-primary btn-sm" disabled={!stock.inStock} onClick={() => addToCart(item)}><ShoppingCart className="h-3.5 w-3.5" />Add</button>
+            <button type="button" className="btn-primary btn-sm" disabled={!stock.inStock} onClick={(e) => { fly(e, item); addToCart(item); }}><ShoppingCart className="h-3.5 w-3.5" />Add</button>
             {wishBtn}
           </div>
         </div>
+        {layer}
       </article>
     );
   }
 
   return (
     <>
-      <motion.article ref={ref} onMouseMove={tilt} onMouseLeave={untilt}
+      <motion.article
         initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.35 }}
-        className="group relative flex flex-col overflow-hidden rounded-card border border-line/80 bg-card shadow-e1 transition-all duration-300 [transform-style:preserve-3d] hover:-translate-y-1 hover:shadow-e2">
+        className="group relative h-full">
+        <TiltCard max={8}>
+        <div className="relative flex h-full flex-col overflow-hidden rounded-card border border-line/80 bg-card shadow-depth1 transition-shadow duration-300 [transform-style:preserve-3d] hover:shadow-depth3">
         <div className="relative aspect-square overflow-hidden bg-elevated">
           <Link to={`/product/${item.id}`} aria-label={item.name} className="block h-full w-full">
-            <ProductImage product={item} priority={priority} className="transition duration-500 ease-out group-hover:scale-[1.06]" />
+            <FloatImage className="h-full">
+              <ProductImage product={item} priority={priority} className="h-full transition duration-500 ease-out group-hover:scale-[1.06]" />
+            </FloatImage>
           </Link>
           <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
             <Badge value={item.condition} tone={CONDITION_TONE[item.condition] ?? "grey"} />
@@ -120,22 +117,25 @@ export default function ProductCard({ p, product, variant = "grid", priority = f
           )}
           <div className="mt-auto pt-2">
             {stock.inStock ? (
-              <button type="button" className="btn-primary btn-sm w-full" onClick={() => addToCart(item)}><ShoppingCart className="h-3.5 w-3.5" />Add to cart</button>
+              <button type="button" className="btn-primary btn-sm w-full" onClick={(e) => { fly(e, item); addToCart(item); }}><ShoppingCart className="h-3.5 w-3.5" />Add to cart</button>
             ) : (
               <Link to="/support" className="btn-outline btn-sm w-full"><Bell className="h-3.5 w-3.5" />Notify me</Link>
             )}
           </div>
         </div>
+        </div>
+        </TiltCard>
       </motion.article>
+      {layer}
       {quick && <QuickView id={item.id} fallback={item} onClose={() => setQuick(false)} />}
     </>
   );
 }
 
 export const ProductGrid = ({ products, variant = "grid" }) => (
-  <div className={variant === "row" ? "grid gap-3" : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"}>
+  <motion.div layout className={variant === "row" ? "grid gap-3" : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"}>
     {products.map((p, i) => <ProductCard key={p.id} p={p} variant={variant} priority={i < 4} />)}
-  </div>
+  </motion.div>
 );
 
 /** Modal with live product data, quantity selector and add-to-cart. */
@@ -143,6 +143,7 @@ export function QuickView({ id, fallback, onClose }) {
   const q = useApi(`/products/${id}`);
   const [qty, setQty] = useState(1);
   const { toggle, isWished } = useWishlistToggle();
+  const { fly, layer } = useFlyToCart();
   return (
     <Modal title="Quick view" onClose={onClose} size="lg">
       <Query q={q} skeleton={<div className="space-y-3"><div className="skeleton h-48 w-full" /><div className="skeleton h-4 w-2/3" /></div>}>
@@ -151,9 +152,7 @@ export function QuickView({ id, fallback, onClose }) {
           const stock = stockLabel(product.available);
           return (
             <div className="grid gap-5 sm:grid-cols-2">
-              <div className="aspect-square overflow-hidden rounded-card bg-elevated">
-                <ProductImage product={product} priority />
-              </div>
+              <FloatImage><div className="aspect-square overflow-hidden rounded-card bg-elevated shadow-depth1"><ProductImage product={product} priority /></div></FloatImage>
               <div className="flex flex-col gap-2">
                 <p className="text-2xs font-semibold uppercase tracking-wide text-ink-muted">{product.category}{product.brand ? ` · ${product.brand}` : ""}</p>
                 <h3 className="text-lg font-bold leading-snug">{product.name}</h3>
@@ -169,7 +168,7 @@ export function QuickView({ id, fallback, onClose }) {
                   <button type="button" className={cn("btn-icon border border-line", isWished(product.id) && "text-danger")} aria-label="Toggle wishlist" onClick={() => toggle(product)}><Heart className={cn("h-4 w-4", isWished(product.id) && "fill-current")} /></button>
                 </div>
                 <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  <button type="button" className="btn-primary flex-1" disabled={!stock.inStock} onClick={() => { if (addToCart(product, qty)) onClose(); }}><ShoppingCart className="h-4 w-4" />Add to cart</button>
+                  <button type="button" className="btn-primary flex-1" disabled={!stock.inStock} onClick={(e) => { if (addToCart(product, qty)) { fly(e, product); onClose(); } }}><ShoppingCart className="h-4 w-4" />Add to cart</button>
                   <Link to={`/product/${product.id}`} className="btn-outline" onClick={onClose}>Full details</Link>
                 </div>
               </div>
@@ -177,6 +176,7 @@ export function QuickView({ id, fallback, onClose }) {
           );
         }}
       </Query>
+      {layer}
     </Modal>
   );
 }

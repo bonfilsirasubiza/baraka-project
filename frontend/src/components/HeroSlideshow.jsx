@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { HERO_SLIDES } from "../data/images";
 import { cn } from "../lib/cn";
 import SmartImage from "./SmartImage";
+import Hero3D from "./Hero3D";
 
 const EYEBROWS = { electronics: "Electronics", services: "Services", solar: "Solar and power", money: "Mobile Money and Bank Agent" };
 
@@ -18,6 +19,9 @@ export default function HeroSlideshow({ slides = HERO_SLIDES }) {
   const [paused, setPaused] = useState(false);
   const [reduced] = useState(() => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
   const touchX = useRef(null);
+  const sectionRef = useRef(null);
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
+  const parallaxY = useTransform(scrollYProgress, [0, 1], [0, reduced ? 0 : 36]);
   const count = slides.length;
 
   const go = useCallback((next) => {
@@ -42,6 +46,7 @@ export default function HeroSlideshow({ slides = HERO_SLIDES }) {
 
   return (
     <section
+      ref={sectionRef}
       aria-roledescription="carousel"
       aria-label="Featured from Baraka"
       tabIndex={0}
@@ -75,8 +80,15 @@ export default function HeroSlideshow({ slides = HERO_SLIDES }) {
             transition={{ duration: reduced ? 0 : 0.5, ease: "easeOut" }}
             className="absolute inset-0"
           >
-            <SmartImage src={slide.image} fallback={slide.fallback} alt={slide.alt} eager={index === 0} className="absolute inset-0 h-full w-full" imgClassName="group-hover:scale-105" />
+            <motion.div style={{ y: parallaxY }} className="absolute inset-0 scale-105">
+              <SmartImage src={slide.image} fallback={slide.fallback} alt={slide.alt} eager={index === 0} className="absolute inset-0 h-full w-full" imgClassName="group-hover:scale-105" />
+            </motion.div>
             <div aria-hidden="true" className="absolute inset-0 bg-white/40" />
+            {index === 0 && (
+              <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block xl:right-16">
+                <Hero3D />
+              </div>
+            )}
             <div className="absolute inset-0 flex items-end p-4 sm:items-center sm:p-8">
               <div className="max-w-xl rounded-card border border-line bg-card/92 p-5 shadow-e2 backdrop-blur sm:p-7">
                 <p className="eyebrow">{EYEBROWS[slide.key] || "Baraka"}</p>

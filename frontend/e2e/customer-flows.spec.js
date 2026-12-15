@@ -16,7 +16,7 @@ test.describe("customer storefront", () => {
     await expect(page.getByText("1,250+")).toBeVisible();
     await expect(page.getByRole("link", { name: "Tecno Spark 20 smartphone" }).first()).toBeVisible();
     await expect(page.getByText("RWF 165,000").first()).toBeVisible();
-    await expect(page.getByText("Genuine products")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Genuine products/ })).toBeVisible();
     await expect(page.getByText("Price depends on the service you need").first()).toBeVisible();
     await expect(page.getByText("Why choose Baraka")).toBeVisible();
 

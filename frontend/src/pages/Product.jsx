@@ -15,6 +15,7 @@ import { Badge, Breadcrumbs, Empty, ErrorState, Loading, Modal } from "../compon
 import { ProductImage, RatingStars } from "../components/ProductImage";
 import ProductCard, { addToCart } from "../components/ProductCard";
 import { Form } from "../components/Form";
+import FloatImage from "../components/FloatImage";
 
 const CONDITION_TONE = { NEW: "blue", USED: "amber", REFURBISHED: "cyan" };
 
@@ -33,9 +34,11 @@ function Gallery({ product, images, index, setIndex, onZoom }) {
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setZoom({ on: true, x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
         onMouseLeave={() => setZoom({ on: false, x: 50, y: 50 })}>
         {current ? (
+          <FloatImage className="h-full">
           <img src={current} alt={`${product.name} image ${index + 1}`} className="h-full w-full object-contain transition-transform duration-200"
             style={{ transformOrigin: `${zoom.x}% ${zoom.y}%`, transform: zoom.on ? "scale(1.9)" : "scale(1)" }} />
-        ) : <ProductImage product={product} priority />}
+          </FloatImage>
+        ) : <FloatImage className="h-full"><ProductImage product={product} priority /></FloatImage>}
         <button type="button" onClick={onZoom} aria-label="Open full-screen image viewer" className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-card/90 text-ink shadow-e1 backdrop-blur transition hover:scale-105">
           <Maximize2 className="h-4 w-4" />
         </button>

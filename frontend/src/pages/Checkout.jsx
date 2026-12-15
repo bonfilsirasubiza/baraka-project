@@ -13,9 +13,12 @@ import { provinces, districtsOf, sectorsOf, provinceOfDistrict } from "../lib/rw
 import { cn } from "../lib/cn";
 import { Empty, Stepper } from "../components/ui";
 import { ProductImage } from "../components/ProductImage";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import TiltCard from "../components/TiltCard";
 
 export function Cart() {
   const { items, saved, total, count } = useCart();
+  const reduce = useReducedMotion();
   if (!items.length && !saved.length) {
     return <><Empty icon={ShoppingBag} message="Your cart is empty. Find something you like in the shop." action={<Link className="btn-primary btn-sm" to="/shop">Browse products</Link>} /></>;
   }
@@ -27,8 +30,8 @@ export function Cart() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-3">
-          {items.length === 0 ? <Empty message="Your cart is empty." /> : items.map((i) => (
-            <article key={i.productId} className="card-flat flex gap-4 p-3.5">
+          {items.length === 0 ? <Empty message="Your cart is empty." /> : <AnimatePresence initial={false}>{items.map((i) => (
+            <motion.article layout key={i.productId} initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, height: 0, marginBottom: 0 }} transition={{ type: "spring", stiffness: 320, damping: 28 }} className="card-flat flex gap-4 p-3.5 hover:shadow-depth2">
               <Link to={`/product/${i.productId}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-control bg-elevated"><ProductImage product={{ name: i.name, category: i.category, imageUrl: i.image }} /></Link>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
@@ -36,20 +39,20 @@ export function Cart() {
                     <Link to={`/product/${i.productId}`} className="line-clamp-2 text-sm font-bold hover:text-brand">{i.name}</Link>
                     <p className="mt-0.5 text-xs text-ink-muted">{money(i.price)} each{i.max ? ` · ${i.max} available` : ""}</p>
                   </div>
-                  <strong className="shrink-0 text-sm">{money(i.price * i.quantity)}</strong>
+                  <strong className="shrink-0 text-sm tabular-nums">{money(i.price * i.quantity)}</strong>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <div className="flex items-center rounded-control border border-line">
                     <button type="button" className="btn-icon h-8 w-8" aria-label={`Decrease quantity for ${i.name}`} onClick={() => cart.setQuantity(i.productId, i.quantity - 1)}>−</button>
-                    <span className="w-8 text-center text-sm font-bold">{i.quantity}</span>
+                    <span className="w-8 text-center text-sm font-bold tabular-nums" aria-live="polite"><motion.span key={i.quantity} initial={reduce ? false : { y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="inline-block">{i.quantity}</motion.span></span>
                     <button type="button" className="btn-icon h-8 w-8" aria-label={`Increase quantity for ${i.name}`} onClick={() => { const changed = i.quantity >= i.max; cart.setQuantity(i.productId, i.quantity + 1); if (changed) return; }} disabled={i.quantity >= i.max}>+</button>
                   </div>
                   <button type="button" className="flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-brand" onClick={() => cart.moveToSaved(i.productId)}><Bookmark className="h-3.5 w-3.5" />Save for later</button>
                   <button type="button" className="flex items-center gap-1 text-xs font-semibold text-danger hover:underline" onClick={() => cart.remove(i.productId)}><Trash2 className="h-3.5 w-3.5" />Remove</button>
                 </div>
               </div>
-            </article>
-          ))}
+            </motion.article>
+          ))}</AnimatePresence>}
 
           {saved.length > 0 && (
             <section className="pt-3">
@@ -69,18 +72,20 @@ export function Cart() {
           )}
         </div>
 
-        <aside className="card-flat h-fit lg:sticky lg:top-36">
+        <TiltCard max={4} className="rounded-card lg:sticky lg:top-36">
+        <aside className="card-flat h-fit shadow-depth1">
           <h2 className="mb-3 text-base font-bold">Order summary</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-ink-muted">Items subtotal</dt><dd className="font-semibold">{money(total)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-muted">Delivery</dt><dd className="text-ink-muted">At checkout</dd></div>
             <div className="flex justify-between"><dt className="text-ink-muted">Discounts</dt><dd className="text-ink-muted">At checkout</dd></div>
-            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">Estimated total</dt><dd className="font-extrabold">{money(total)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">Estimated total</dt><dd className="font-extrabold tabular-nums">{money(total)}</dd></div>
           </dl>
           <p className="mt-2 text-2xs text-ink-muted">Final prices, discounts, delivery fees and tax are calculated by the store when you place the order.</p>
           <Link to="/checkout" className={cn("btn-primary mt-4 w-full", !items.length && "pointer-events-none opacity-50")}>Proceed to checkout <ArrowRight className="h-4 w-4" /></Link>
           <Link to="/shop" className="btn-ghost btn-sm mt-2 w-full">Continue shopping</Link>
         </aside>
+        </TiltCard>
       </div>
     </>
   );
@@ -107,6 +112,7 @@ export function Checkout() {
   const navigate = useNavigate();
   const store = useApi("/public/store");
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState(1);
   const key = useRef(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
   const steps = ["Contact", "Delivery", "Payment", "Review"];
 
@@ -151,7 +157,7 @@ export function Checkout() {
     const ok = await trigger(names);
     if (!ok) return;
     if (step === 1 && !isPickup && (!province || !district || !sector || !getValues("address").trim())) return;
-    if (step < 3) setStep(step + 1);
+    if (step < 3) { setDir(1); setStep(step + 1); }
   };
 
   const submit = () => {
@@ -178,6 +184,8 @@ export function Checkout() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="card-flat">
           <form onSubmit={(e) => e.preventDefault()} noValidate>
+            <AnimatePresence mode="wait" initial={false} custom={dir}>
+              <motion.div key={step} role="tabpanel" aria-label={`${steps[step]} step`} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -16 }} transition={{ duration: 0.25, ease: "easeOut" }}>
             {step === 0 && (
               <div className="space-y-4">
                 <h2 className="h2">1. Contact information</h2>
@@ -297,8 +305,10 @@ export function Checkout() {
               </div>
             )}
 
+              </motion.div>
+            </AnimatePresence>
             <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
-              {step > 0 ? <button type="button" className="btn-outline" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" />Back</button> : <Link to="/cart" className="btn-ghost btn-sm"><ArrowLeft className="h-4 w-4" />Back to cart</Link>}
+              {step > 0 ? <button type="button" className="btn-outline" onClick={() => { setDir(-1); setStep(step - 1); }}><ArrowLeft className="h-4 w-4" />Back</button> : <Link to="/cart" className="btn-ghost btn-sm"><ArrowLeft className="h-4 w-4" />Back to cart</Link>}
               {step < 3 ? (
                 <button type="button" className="btn-primary" onClick={next}>Continue <ArrowRight className="h-4 w-4" /></button>
               ) : (
