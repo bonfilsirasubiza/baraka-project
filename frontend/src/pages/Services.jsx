@@ -12,8 +12,6 @@ import { useAuth } from "../lib/auth";
 import { cn } from "../lib/cn";
 import { Badge, Empty, ErrorState, Loading, Modal, PageHeader, Query, Stepper, Table } from "../components/ui";
 import { Form } from "../components/Form";
-import SmartImage from "../components/SmartImage";
-import { SERVICE_IMAGES } from "../data/images";
 import TiltCard from "../components/TiltCard";
 import { Stagger, StaggerItem, Reveal } from "../components/Reveal";
 
@@ -152,8 +150,7 @@ export function Services() {
                 return (
                   <StaggerItem key={v.id}>
                   <TiltCard max={8} className="rounded-card">
-                  <article className="card group flex h-full flex-col overflow-hidden p-0 shadow-depth1 hover:shadow-depth3">
-                    {(() => { const img = SERVICE_IMAGES[v.name]; return img ? <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" /> : null; })()}
+                  <article className="card group flex h-full flex-col p-0 shadow-depth1 hover:shadow-depth3">
                     <div className="flex flex-1 flex-col p-5">
                     <span className="grid h-12 w-12 place-items-center rounded-full bg-elevated text-ink transition-transform duration-300 group-hover:-translate-y-0.5"><Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
                     <h2 className="mt-3 text-base font-bold">{v.name}</h2>
@@ -299,7 +296,7 @@ export function Support() {
         <StaggerItem className="h-full">
         <article id="delivery" className="card-flat h-full scroll-mt-36 text-sm shadow-depth1">
           <h2 className="mb-2 flex items-center gap-2 text-base font-bold"><CheckCircle2 className="h-5 w-5 text-brand" />Delivery information</h2>
-          <p className="text-ink-muted">We deliver from our Huye store to districts across Rwanda. Fees and delivery times depend on your zone and are shown at checkout before you pay. For deliveries you receive a code: give it to the rider only after you receive your goods.</p>
+          <p className="text-ink-muted">We deliver to districts across Rwanda. Fees and delivery times depend on your zone and are shown at checkout before you pay. For deliveries you receive a code: give it to the rider only after you receive your goods.</p>
         </article>
         </StaggerItem>
         <StaggerItem className="h-full">

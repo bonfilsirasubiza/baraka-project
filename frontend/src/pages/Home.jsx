@@ -1,20 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight, BadgeCheck, Building2, Cog, FileText, Flashlight, Landmark, Lightbulb, MessageCircle, Phone,
-  PlugZap, BatteryCharging, Radio, Receipt, Search, ShieldCheck, SlidersHorizontal, Smartphone, Truck, Wallet} from "lucide-react";
+  PlugZap, BatteryCharging, Radio, Receipt, ShieldCheck, SlidersHorizontal, Smartphone, Truck, Wallet} from "lucide-react";
 import { useApi } from "../lib/api";
-import { money } from "../lib/format";
 import { cn } from "../lib/cn";
-import { searchHistory, useSearchHistory } from "../lib/client";
 import ProductCard, { addToCart } from "../components/ProductCard";
-import { ProductImage } from "../components/ProductImage";
 import HeroSlideshow from "../components/HeroSlideshow";
-import SmartImage from "../components/SmartImage";
 import { AnimatedCounter, Reveal, Stagger, StaggerItem } from "../components/Reveal";
 import { TestimonialsSection, FaqSection } from "../components/HomeSections";
-import { SERVICE_IMAGES } from "../data/images";
 import TiltCard from "../components/TiltCard";
 import FlipCard from "../components/FlipCard";
 
@@ -64,7 +59,6 @@ function Eyebrow({ children }) {
 }
 
 export default function Home() {
-  const navigate = useNavigate();
   const storeQ = useApi("/public/store");
   const store = storeQ.data || {};
   const settings = useMemo(() => Object.fromEntries((store.settings || []).map((s) => [s.key, s.value])), [store.settings]);
@@ -76,21 +70,14 @@ export default function Home() {
   const productsTotal = storeQ.isSuccess ? (store.productsTotal ?? catalogueCountFallback(store)) : 0;
 
   const [chip, setChip] = useState("All");
-  const [query, setQuery] = useState("");
-  const [suggestOpen, setSuggestOpen] = useState(false);
-  const [activeSuggest, setActiveSuggest] = useState(-1);
   const [pick, setPick] = useState("");
   const [guide, setGuide] = useState(null);
   const [toast, setToast] = useState("");
   const [failedProducts] = useState(false);
-  const recentSearches = useSearchHistory();
 
-  /* Live search suggestions and the wider catalogue for chips, from the real API. */
-  const searchQ = useApi("/products", { q: query.trim(), size: 6 }, { enabled: query.trim().length >= 2, staleTime: 30_000 });
   const catalogueQ = useApi("/products", { size: 24 }, { staleTime: 60_000 });
-  const catalogue = catalogueQ.data?.items || [];
 
-  const suggestions = searchQ.data?.items || [];
+  const catalogue = catalogueQ.data?.items || [];
 
   /* Category chips: only kept categories present in the store data. */
   const chips = useMemo(() => {
@@ -106,7 +93,6 @@ export default function Home() {
     return inCat.length ? inCat.slice(0, 6) : featured.filter((p) => p.categorySlug === chip || p.category === (cat?.name));
   }, [chip, featured, catalogue, store.categories]);
 
-  useEffect(() => setActiveSuggest(-1), [query]);
 
   /* Quick service finder: pick a need, we guide to the right service. */
   const onPick = (option) => {
@@ -120,14 +106,6 @@ export default function Home() {
     if (addToCart(p)) { setToast(`Added to cart: ${p.name}`); window.setTimeout(() => setToast(""), 2600); }
   };
 
-  const submitSearch = (term) => {
-    const t = (term ?? query).trim();
-    if (!t) return;
-    searchHistory.add(t);
-    setSuggestOpen(false);
-    navigate(`/shop?q=${encodeURIComponent(t)}`);
-  };
-
   const waLink = phone ? `https://wa.me/${phone.replace(/[^0-9]/g, "")}` : "";
 
   return (
@@ -135,57 +113,6 @@ export default function Home() {
       {/* ---------- Hero slideshow ---------- */}
       <HeroSlideshow />
       {sitewideOffer && <p className="mt-3 text-center text-sm font-semibold">Special offer applied automatically at checkout.</p>}
-
-      {/* Live product search with suggestions and recent searches */}
-      <Reveal className="relative mx-auto mt-6 max-w-xl text-left">
-        <label className="sr-only" htmlFor="home-search">Search products</label>
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-        <input id="home-search" value={query} autoComplete="off"
-          onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); }}
-          onFocus={() => setSuggestOpen(true)}
-          onBlur={() => window.setTimeout(() => setSuggestOpen(false), 150)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); if (suggestions.length) setActiveSuggest((i) => (i + 1) % suggestions.length); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); if (suggestions.length) setActiveSuggest((i) => (i <= 0 ? suggestions.length - 1 : i - 1)); }
-            else if (e.key === "Escape") setSuggestOpen(false);
-            else if (e.key === "Enter") {
-              if (activeSuggest >= 0 && suggestions[activeSuggest]) { const p = suggestions[activeSuggest]; searchHistory.add(p.name); setSuggestOpen(false); navigate(`/product/${p.id}`); }
-              else submitSearch();
-            }
-          }}
-          placeholder="Search phones, radios, power banks…"
-          className="w-full rounded-full border border-line bg-card py-3.5 pl-12 pr-4 text-base shadow-e1 outline-none focus:border-ink" />
-        {suggestOpen && (
-          <div className="absolute inset-x-0 top-full z-dropdown mt-2 overflow-hidden rounded-card border border-line bg-card shadow-e3">
-            {query.trim().length < 2 && recentSearches.length > 0 && (
-              <div className="px-4 py-3">
-                <p className="text-2xs font-bold uppercase tracking-wide text-ink-muted">Recent searches</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {recentSearches.map((term) => (
-                    <button key={term} type="button" onMouseDown={() => submitSearch(term)} className="chip hover:border-ink">{term}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {query.trim().length >= 2 && searchQ.isLoading && <p className="px-4 py-3 text-sm text-ink-muted">Searching…</p>}
-            {query.trim().length >= 2 && !searchQ.isLoading && suggestions.length === 0 && searchQ.isSuccess && (
-              <p className="px-4 py-3 text-sm text-ink-muted">No matches. Try “phone”, “radio” or “power bank”.</p>
-            )}
-            {query.trim().length >= 2 && suggestions.map((p, i) => (
-              <button key={p.id} type="button" onMouseDown={() => { searchHistory.add(p.name); navigate(`/product/${p.id}`); }}
-                onMouseEnter={() => setActiveSuggest(i)}
-                className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", i === activeSuggest ? "bg-elevated" : "hover:bg-elevated")}>
-                <ProductImage product={p} className="h-10 w-10 shrink-0 rounded-control" />
-                <span className="flex-1 truncate text-sm font-medium">{p.name}</span>
-                <span className="text-sm text-ink-muted">{money(p.price)}</span>
-              </button>
-            ))}
-            {query.trim().length >= 2 && (
-              <button type="button" onMouseDown={() => submitSearch()} className="block w-full border-t border-line px-4 py-2.5 text-left text-sm font-semibold hover:bg-elevated">See all results for “{query.trim()}”</button>
-            )}
-          </div>
-        )}
-      </Reveal>
 
       {/* ---------- Stats (counts animate in once; hidden until real counts exist) ---------- */}
       {(Number(stats.customers || 0) > 0 || Number(stats.servicesDone || 0) > 0 || Number(productsTotal || 0) > 0) && (
@@ -251,12 +178,10 @@ export default function Home() {
         <Stagger className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {SERVICES.map((s) => {
             const Icon = s.icon;
-            const img = SERVICE_IMAGES[s.name] || SERVICE_IMAGES.Irembo;
             return (
               <StaggerItem key={s.key}>
                 <TiltCard max={8} className="rounded-card">
-                  <article className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-card shadow-depth1 transition-shadow duration-300 hover:shadow-depth3">
-                    <SmartImage src={img.image} fallback={img.fallback} alt={img.alt} className="aspect-[16/9] w-full" imgClassName="transition duration-500 group-hover:scale-105" />
+                  <article className="group flex h-full flex-col rounded-card border border-line bg-card shadow-depth1 transition-shadow duration-300 hover:shadow-depth3">
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink transition-transform duration-300 group-hover:-translate-y-0.5"><Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" /></div>
                       <h3 className="mt-4 font-display text-base font-bold">{s.title}</h3>

@@ -1,6 +1,6 @@
 # BARAKA RWANDA: Electronics and Digital Services Platform
 
-Online shop, counter sales (POS), inventory, delivery, promotions, digital-services assistance, support and finance for BARAKA SHOP (Mukuru, Rango, Huye District, Rwanda).
+Online shop, counter sales (POS), inventory, delivery, promotions, digital-services assistance, support and finance for BARAKA SHOP, Rwanda.
 
 **Honest status first: read documentation/PROGRESS.md and TEST_REPORT.md.** The database layer and the React website were built and tested. The Spring Boot backend is fully written but **has never been compiled or run**, because the build environment could not reach Maven Central. Expect to fix compile errors on first build. Docker was also not available, so the Docker Compose stack was never started.
 

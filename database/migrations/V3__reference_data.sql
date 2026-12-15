@@ -17,7 +17,7 @@ INSERT INTO role_permissions SELECT r.id, p.code FROM roles r JOIN permissions p
  WHEN 'TECHNICIAN' THEN ARRAY['SUPPORT_HANDLE']
  WHEN 'DELIVERY_AGENT' THEN ARRAY['DELIVERY_EXECUTE'] ELSE ARRAY[]::text[] END);
 INSERT INTO system_settings VALUES
- ('business_name','BARAKA RWANDA','Shown on invoices and the storefront'),('business_address','Mukuru, Rango, Huye District, Rwanda','Shown on invoices'),
+ ('business_name','BARAKA RWANDA','Shown on invoices and the storefront'),('business_address','Rwanda','Shown on invoices'),
  ('business_phone','','Public contact number'),('country','Rwanda','Default country'),('vat_rate','18','VAT percent included in prices'),
  ('invoice_prefix','INV','Invoice number prefix'),('reservation_minutes','30','Stock hold while awaiting online payment');
 INSERT INTO categories(name,slug,sort_order) SELECT n, lower(regexp_replace(n,'[^A-Za-z0-9]+','-','g')), i FROM unnest(ARRAY['Smartphones','Radios','Telecommands','Solar LED lights','Torches','Multi-sockets','Power banks','Speakers','Headphones','Chargers and cables','Other accessories']) WITH ORDINALITY t(n,i);

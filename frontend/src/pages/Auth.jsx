@@ -35,7 +35,7 @@ function Shell({ title, subtitle, children }) {
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-card bg-navy/60 px-3 py-2 text-xs">
               <Truck className="h-4 w-4 shrink-0 text-accent" />
-              <span className="min-w-0 flex-1 truncate text-slate-200">Huye · Rango · Mukuru</span>
+              <span className="min-w-0 flex-1 truncate text-slate-200">Delivery across Rwanda</span>
               <span className="font-bold text-white">RWF 1,000</span>
             </div>
           </div>
@@ -44,7 +44,7 @@ function Shell({ title, subtitle, children }) {
             <span className="text-2xs font-bold leading-tight">Warranty<br />and invoices</span>
           </div>
           <div className="absolute -left-3 -top-4 flex items-center gap-1.5 rounded-full border border-white/15 bg-navy px-3 py-1.5 text-2xs font-bold text-white shadow-e2">
-            <MapPin className="h-3.5 w-3.5 text-accent" />Huye · Rwanda
+            <MapPin className="h-3.5 w-3.5 text-accent" />Delivery across Rwanda
           </div>
         </div>
 
