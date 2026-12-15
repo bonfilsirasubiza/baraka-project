@@ -17,11 +17,11 @@ const RULES = [
   [/watch|smartwatch|band/i, Watch],
 ];
 const PALETTES = [
-  "from-[#e8f4ff] to-[#d7e6ff] text-[#2864F0]",
-  "from-[#e6fbfa] to-[#d0f3f7] text-[#0e8da3]",
-  "from-[#eef1ff] to-[#e0e6ff] text-[#4f46e5]",
-  "from-[#fff4e5] to-[#ffe6c7] text-[#b45309]",
-  "from-[#f3e8ff] to-[#e9d5ff] text-[#7e22ce]",
+  "from-brand/15 to-brand/25 text-brand",
+  "from-accent/15 to-accent/25 text-accent",
+  "from-navy/10 to-navy/20 text-navy",
+  "from-warning/15 to-warning/25 text-warning",
+  "from-success/15 to-success/25 text-success",
 ];
 
 function iconFor(product) {

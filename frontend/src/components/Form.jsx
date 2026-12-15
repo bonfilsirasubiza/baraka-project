@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { api, errorText } from "../lib/api";
 import { PHONE, words } from "../lib/format";
 import { cn } from "../lib/cn";
@@ -50,11 +51,14 @@ export function Form({ fields, values = {}, onSubmit, submitLabel = "Save", acti
   });
   const upload = async (name, file) => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { window.alert("Image must be 5 MB or smaller."); return; }
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { window.alert("Use a PNG, JPEG or WebP image."); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Image must be 5 MB or smaller."); return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast.error("Use a PNG, JPEG or WebP image."); return; }
     const body = new FormData();
     body.append("file", file);
-    try { setValue(name, (await api.post("/admin/images", body)).data.url); } catch (e) { window.alert(errorText(e)); }
+    try {
+      setValue(name, (await api.post("/admin/images", body)).data.url);
+      toast.success("Image uploaded.");
+    } catch (e) { toast.error(errorText(e)); }
   };
   const errorList = fields.filter((f) => errors[f.name]);
 
