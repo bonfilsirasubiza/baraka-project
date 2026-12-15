@@ -58,7 +58,7 @@ export function LanguageSwitcher({ dark = false }) {
 
 function NavItem({ to, children, end }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => cn("group relative flex items-center gap-1.5 whitespace-nowrap px-2 py-2.5 font-display text-sm font-semibold text-ink-muted transition hover:text-ink xl:px-3", isActive && "text-ink")}>
+    <NavLink to={to} end={end} className={({ isActive }) => cn("group relative flex items-center gap-1.5 whitespace-nowrap px-1.5 py-2.5 font-display text-sm font-semibold text-ink-muted transition hover:text-ink xl:px-2.5 2xl:px-3", isActive && "text-ink")}>
       {({ isActive }) => (<>{children}<span aria-hidden="true" className={cn("absolute inset-x-4 -bottom-[3px] h-[2px] rounded-full bg-ink transition-transform duration-300", isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100")} /> </>)}
     </NavLink>
   );
@@ -103,7 +103,6 @@ function AccountMenu() {
     return (
       <div className="hidden items-center gap-1 sm:flex">
         <Link to="/login" className="btn-outline btn-sm">Sign in</Link>
-        <Link to="/register" className="btn-accent btn-sm hidden xl:inline-flex">Create account</Link>
       </div>
     );
   }
@@ -139,7 +138,7 @@ function MegaMenu({ onNavigate }) {
     <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
       <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 px-2 py-2 text-sm font-semibold text-ink-muted transition hover:text-ink xl:px-3">
+        className="flex items-center gap-1 px-1.5 py-2 text-sm font-semibold text-ink-muted transition hover:text-ink xl:px-2.5 2xl:px-3">
         Categories <ChevronDown className={cn("h-3.5 w-3.5 transition", open && "rotate-180")} />
       </button>
       {open && (
@@ -204,10 +203,10 @@ function Header() {
   return (
     <header className={cn("glass-dark sticky top-0 z-header border-b border-line text-ink transition-shadow duration-300", scrolled ? "shadow-e2" : "")}>
       {/* One single navbar row on desktop: logo, menu links, cart and account. */}
-      <div className={cn("page-wrap flex items-center gap-2 transition-all duration-200 sm:gap-3", scrolled ? "py-2" : "py-3")}>
+      <div className={cn("page-wrap relative flex items-center gap-2 transition-all duration-200 sm:gap-3", scrolled ? "py-2" : "py-3")}>
         <button type="button" className="btn-icon text-ink lg:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu className="h-5 w-5" strokeWidth={1.75} /></button>
         <Logo compact={scrolled} />
-        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:absolute lg:left-1/2 lg:top-1/2 lg:flex lg:-translate-x-1/2 lg:-translate-y-1/2">
           <NavItem to="/shop" end>{t("nav.shop")}</NavItem>
           <MegaMenu />
           <NavItem to="/services">{t("nav.services")}</NavItem>
@@ -215,12 +214,12 @@ function Header() {
           <NavItem to="/support">{t("nav.support")}</NavItem>
         </nav>
         <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
-          <div className="hidden xl:block"><LanguageSwitcher dark /></div>
-          <div className="hidden xl:block"><ThemeToggle dark /></div>
-          <NavLink to="/wishlist" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-2 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.wishlist")} title={t("nav.wishlist")}>
-            <Heart className="h-4 w-4" /><span className="hidden 2xl:inline">{t("nav.wishlist")}</span></NavLink>
-          <NavLink to="/account" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-2 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.account")} title={t("nav.account")}>
-            <User className="h-4 w-4" /><span className="hidden 2xl:inline">{t("nav.account")}</span></NavLink>
+          <div className="hidden 2xl:block"><LanguageSwitcher dark /></div>
+          <div className="hidden 2xl:block"><ThemeToggle dark /></div>
+          <NavLink to="/wishlist" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-1.5 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex 2xl:hidden", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.wishlist")} title={t("nav.wishlist")}>
+            <Heart className="h-4 w-4" /></NavLink>
+          <NavLink to="/account" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-1.5 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex 2xl:hidden", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.account")} title={t("nav.account")}>
+            <User className="h-4 w-4" /></NavLink>
           {user && <div className="hidden sm:block"><NotificationsMenu /></div>}
           {isStaff && <Link to="/admin" className="ml-1 hidden items-center gap-1.5 rounded-control bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand transition hover:bg-line xl:flex" aria-label="Staff area"><LayoutDashboard className="h-3.5 w-3.5" /><span className="hidden xl:inline">Staff area</span></Link>}
           {user ? (
@@ -233,7 +232,7 @@ function Header() {
               <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
               {count > 0 && <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[10px] font-extrabold text-white shadow" aria-live="polite">{count}</span>}
             </span>
-            {count > 0 && <span className="hidden text-xs font-bold 2xl:inline">RWF {new Intl.NumberFormat("en-RW").format(total)}</span>}
+            
           </button>
           <AccountMenu />
         </div>
