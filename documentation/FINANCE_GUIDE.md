@@ -1,0 +1,3 @@
+# Finance guide
+Dashboard and Reports use `finance_summary` (formulas in DATABASE.md). Reports: finance, sales, orders, payments, refunds, expenses, products, categories, stock, stock movements, suppliers, customers, deliveries, marketing, services, staff; export PDF, Excel or CSV (formula-injection safe). Without dates, date-based reports cover the current month in Africa/Kigali time.
+Expenses: one person records, a different person approves. Refunds: pending until approved. Payment status is changed only by the server (provider webhook, sandbox, or staff recording a payment). **Have an accountant verify the figures and VAT treatment before filing returns.**

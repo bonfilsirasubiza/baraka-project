@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vite/
+target/
+.idea/
+.vscode/
+*.log
+.env
+*.pem
+*.key
+uploads/
+backups/

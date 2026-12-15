@@ -1,0 +1,47 @@
+# Build context is the project root because the backend image packages database/migrations.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-baraka}
+      POSTGRES_USER: ${POSTGRES_USER:-baraka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-baraka}
+      DB_USER: ${POSTGRES_USER:-baraka}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8081}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      UPLOAD_DIR: /data/uploads
+      MAIL_FROM: ${MAIL_FROM:-no-reply@baraka.rw}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      PAYMENTS_MODE: ${PAYMENTS_MODE:-disabled}
+      PAYMENTS_WEBHOOK_SECRET: ${PAYMENTS_WEBHOOK_SECRET:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    volumes: [uploads:/data/uploads]
+    restart: unless-stopped
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    depends_on: [backend]
+    ports: ["${WEB_PORT:-8081}:80"]
+    restart: unless-stopped
+volumes:
+  pgdata:
+  uploads:

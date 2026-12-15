@@ -1,0 +1,2 @@
+# Delivery guide
+Managers assign a delivery agent to each delivery order. Agents open **My deliveries** and move through Accept, Collect, Start, Deliver. **Deliver requires the customer's 6-digit code.** A failed attempt needs a note and can be reassigned. Cash-on-delivery jobs show the amount to collect. Agents see only their own jobs and never see the code. Maps and live GPS tracking are not included.

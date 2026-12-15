@@ -1,0 +1,23 @@
+INSERT INTO permissions SELECT c, initcap(replace(c,'_',' ')) FROM unnest(ARRAY['PRODUCT_CREATE','PRODUCT_READ','PRODUCT_UPDATE','PRODUCT_DELETE','STOCK_IN','STOCK_OUT','STOCK_TRANSFER_APPROVE',
+'ORDER_MANAGE','DELIVERY_ASSIGN','DELIVERY_EXECUTE','PROMOTION_MANAGE','ADVERTISEMENT_MANAGE','FINANCE_READ','EXPENSE_MANAGE','EXPENSE_APPROVE','REFUND_APPROVE','PAYMENT_RECORD','REPORT_EXPORT','USER_MANAGE','ROLE_MANAGE',
+'SERVICE_REQUEST_HANDLE','SUPPORT_HANDLE','SUPPLIER_MANAGE','CONTENT_MANAGE','AUDIT_LOG_READ','SYSTEM_SETTINGS_MANAGE']) c;
+INSERT INTO roles(code,name,system) SELECT c, initcap(replace(c,'_',' ')), true FROM unnest(ARRAY['SUPER_ADMIN','ADMIN','SALES_MANAGER','INVENTORY_MANAGER','MARKETING_MANAGER','DELIVERY_MANAGER','FINANCE_MANAGER',
+'SALES_STAFF','WAREHOUSE_STAFF','SUPPORT_AGENT','TECHNICIAN','DELIVERY_AGENT','CUSTOMER']) c;
+INSERT INTO role_permissions SELECT r.id, p.code FROM roles r CROSS JOIN permissions p WHERE r.code='SUPER_ADMIN';
+INSERT INTO role_permissions SELECT r.id, p.code FROM roles r JOIN permissions p ON p.code = ANY(CASE r.code
+ WHEN 'ADMIN' THEN ARRAY['PRODUCT_CREATE','PRODUCT_READ','PRODUCT_UPDATE','PRODUCT_DELETE','STOCK_IN','STOCK_OUT','ORDER_MANAGE','DELIVERY_ASSIGN','PROMOTION_MANAGE','ADVERTISEMENT_MANAGE','REPORT_EXPORT','SERVICE_REQUEST_HANDLE','SUPPORT_HANDLE','SUPPLIER_MANAGE','CONTENT_MANAGE']
+ WHEN 'SALES_MANAGER' THEN ARRAY['PRODUCT_READ','ORDER_MANAGE','PAYMENT_RECORD','REPORT_EXPORT']
+ WHEN 'INVENTORY_MANAGER' THEN ARRAY['PRODUCT_CREATE','PRODUCT_READ','PRODUCT_UPDATE','STOCK_IN','STOCK_OUT','STOCK_TRANSFER_APPROVE','SUPPLIER_MANAGE','REPORT_EXPORT']
+ WHEN 'MARKETING_MANAGER' THEN ARRAY['PRODUCT_READ','PROMOTION_MANAGE','ADVERTISEMENT_MANAGE','CONTENT_MANAGE']
+ WHEN 'DELIVERY_MANAGER' THEN ARRAY['ORDER_MANAGE','DELIVERY_ASSIGN']
+ WHEN 'FINANCE_MANAGER' THEN ARRAY['FINANCE_READ','EXPENSE_MANAGE','EXPENSE_APPROVE','REFUND_APPROVE','PAYMENT_RECORD','REPORT_EXPORT']
+ WHEN 'SALES_STAFF' THEN ARRAY['PRODUCT_READ','ORDER_MANAGE','PAYMENT_RECORD']
+ WHEN 'WAREHOUSE_STAFF' THEN ARRAY['PRODUCT_READ','STOCK_IN','STOCK_OUT']
+ WHEN 'SUPPORT_AGENT' THEN ARRAY['SERVICE_REQUEST_HANDLE','SUPPORT_HANDLE']
+ WHEN 'TECHNICIAN' THEN ARRAY['SUPPORT_HANDLE']
+ WHEN 'DELIVERY_AGENT' THEN ARRAY['DELIVERY_EXECUTE'] ELSE ARRAY[]::text[] END);
+INSERT INTO system_settings VALUES
+ ('business_name','BARAKA RWANDA','Shown on invoices and the storefront'),('business_address','Mukuru, Rango, Huye District, Rwanda','Shown on invoices'),
+ ('business_phone','','Public contact number'),('country','Rwanda','Default country'),('vat_rate','18','VAT percent included in prices'),
+ ('invoice_prefix','INV','Invoice number prefix'),('reservation_minutes','30','Stock hold while awaiting online payment');
+INSERT INTO categories(name,slug,sort_order) SELECT n, lower(regexp_replace(n,'[^A-Za-z0-9]+','-','g')), i FROM unnest(ARRAY['Smartphones','Tablets','Laptops','Desktop computers','Monitors','Smart televisions','Radios','Speakers','Headphones','Cameras','Gaming equipment','Printers','Networking devices','Routers','Keyboards and mice','Storage devices','Chargers and cables','Power banks','Smart watches','Home appliances','Office electronics','Electronic spare parts','Solar LED lights','Torches','Multi-sockets','Other accessories']) WITH ORDINALITY t(n,i);

@@ -1,0 +1,3 @@
+# Digital services guide
+Compliance rules built into the product: a visible notice that BARAKA is not an official representative of Irembo, RRA, RSSB, RDB, RURA or any institution; no field collects government-account passwords; documents are private (authenticated streaming, 5 MB, PDF/JPEG/PNG/WebP checked by content, every access audited).
+Workflow: Submitted → Under review → (Awaiting customer ↔ Processing) → Completed, or Rejected/Cancelled. Staff assign themselves, set the charge, message the customer and mark payment. Official fees are paid to the institution, separate from BARAKA's assistance charge.
