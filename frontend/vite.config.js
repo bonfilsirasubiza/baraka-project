@@ -7,5 +7,6 @@ export default defineConfig({
   build: {
     rollupOptions: { output: { manualChunks: (id) => (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id) ? "react" : undefined) } },
   },
-  test: { environment: "jsdom" },
+  // Vitest covers unit tests in src/test; Playwright owns the e2e folder (npm run test:e2e).
+  test: { environment: "jsdom", exclude: ["e2e/**", "node_modules/**", "dist/**"] },
 });

@@ -10,3 +10,7 @@ target/
 *.key
 uploads/
 backups/
+
+test-results/
+playwright-report/
+blob-report/

@@ -7,7 +7,8 @@ Date: 15 December 2026 · Workspace: `frontend/`
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npx eslint src` | Pass — 0 errors, 0 warnings |
-| Unit tests | `npx vitest run` | Pass — 15 tests in 2 files (`src/test/app.test.jsx`, `src/test/ui.test.jsx`) |
+| Unit tests | `npm test` (`vitest run`) | Pass — 15 tests in 2 files (`src/test/app.test.jsx`, `src/test/ui.test.jsx`) |
+| E2E tests | `npm run test:e2e` (`playwright test`) | Pass — 7 tests in `e2e/customer-flows.spec.js` against the mocked API |
 | Production build | `npx vite build` | Pass — route-based split chunks, largest shared chunk ~155 kB gzip; no build warnings |
 | Dev server | `npx vite --host 0.0.0.0 --port 3000` | Starts, serves HTTP 200 on the preview hostname |
 
@@ -38,11 +39,27 @@ Checked at desktop 1280–1440 px and mobile 360–390 px:
 
 Fixtures for these checks included products with and without images, discounts, low/zero stock, wishlist/notifications, an order with history and delivery code, a service request in `AWAITING_CUSTOMER`, and admin dashboard data. Screenshots were taken of home (light/dark, mobile), product detail, admin dashboard and checkout review.
 
+## 2b. Playwright E2E suite (mock API)
+
+`npm run test:e2e` starts the Vite dev server on port 4173 and runs Chromium with Playwright. `e2e/mock-api.js` intercepts every `/api/v1/**` request and answers from `e2e/fixtures.js`, so the suite runs without Spring Boot or PostgreSQL. Third-party requests such as Google Fonts are blocked for deterministic offline runs. Vitest ignores `e2e/**` through `vite.config.js`; `npm run test:all` runs both suites.
+
+Covered flows:
+
+| Flow | What is asserted |
+| --- | --- |
+| Home | Store renders (categories, featured rail, product price, trust items) and the hero CTA opens `/shop`. |
+| Shop | Listing count, sort by price changes URL, API query and card order; category radio filters to one result; clearing filters restores all; product link opens `/product/3`. |
+| Add to cart | Product page adds to cart, drawer opens with the line, quantity increase doubles the subtotal, "View cart" shows the cart page with 2 items, total and checkout link. |
+| Checkout (signed-in customer) | Mock session signs the customer in; all 4 steps validate: prefilled contact, Huye zone and province → district → sector cascade, cash on delivery, review and terms; order is placed to `/orders/99?new=1` with the success banner; the captured request checks items, zone, address, payment method and the Idempotency-Key header. |
+| Admin role guard | Signed-out visitor is redirected to `/login`; a customer sees "You do not have permission to view this page."; a staff user sees the dashboard. |
+
+Each test also asserts that no unexpected API path reached the mock (the `unhandled` list is empty).
+
 ## 3. Not verified / remaining
 
 - **Real backend end-to-end:** authentication, real product/stock data from PostgreSQL, real order and payment callbacks, file uploads, invoice PDFs and admin CRUD were not run against Spring Boot. Run `docker compose up` (or the backend + PostgreSQL) and repeat the role and checkout flows before release.
 - **Lighthouse:** not run (no Lighthouse/Chrome audit in this environment). Bundle size, lazy routes, lazy images and skeletons were added to support the 90+/95+ targets.
-- **Playwright E2E suite:** not added because it needs a live backend with seeded data; existing Vitest suites cover shared utilities and components.
+- **Playwright E2E against the real backend:** the suite uses a mocked API. Run `npm run test:e2e` with real endpoints or add a live-backend project once Spring Boot and PostgreSQL run.
 - **Screen-reader audit and full keyboard walk-through:** ARIA roles, focus handling, skip link and focus-visible styles are implemented, but no assistive-technology session was available to confirm.
 - **Features waiting on backend endpoints:** see `BACKEND_GAPS.md` (server cart merge, extra filters/sorts, homepage section manager with schedule, flash-sale end dates, service ETA/requirements, service payment, password change while signed in, avatar upload, notification delete/preferences, loyalty, photo reviews, Q&A, product gallery CRUD, bulk import/export, delivery proof upload, dashboard date ranges).
 
