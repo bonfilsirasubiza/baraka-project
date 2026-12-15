@@ -1,4 +1,4 @@
 {
-  "nav": { "shop": "Shop", "services": "Digital services", "support": "Support", "cart": "Cart", "signIn": "Sign in", "account": "My account", "staff": "Staff area", "deliveries": "My deliveries", "wishlist": "Wishlist", "signOut": "Sign out", "search": "Search phones, radios, power banks..." },
+  "nav": { "shop": "Shop", "categories": "Categories", "services": "Digital services", "promotions": "Promotions", "support": "Support", "cart": "Cart", "wishlist": "Wishlist", "account": "My account", "notifications": "Notifications", "signIn": "Sign in", "signOut": "Sign out", "deliveries": "My deliveries", "staff": "Staff area", "search": "Search phones, radios, power banks..." },
   "home": { "title": "Electronics that fit your budget", "subtitle": "Clearly described products, honest prices and delivery from Huye to the rest of Rwanda.", "shopNow": "Shop now", "getHelp": "Get online help" }
 }

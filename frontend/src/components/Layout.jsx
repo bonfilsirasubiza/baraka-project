@@ -1,70 +1,403 @@
-import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Heart, LayoutDashboard, LogOut, Menu, Search, ShoppingCart, Truck, User } from "lucide-react";
+import { Bell, ChevronDown, Globe, Heart, Home as HomeIcon, LayoutDashboard, LogOut, Megaphone, Menu, Monitor, Moon, Package, Search, Settings, ShoppingBag, ShoppingCart, Sparkles, Sun, Truck, User, UserCog } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useCart } from "../lib/cart";
 import { useApi } from "../lib/api";
+import { useTheme } from "../lib/theme";
+import { cn } from "../lib/cn";
+import { catalogApi } from "../services";
+import { when } from "../lib/format";
+import { Avatar, Drawer, Dropdown, Empty } from "./ui";
+import SearchBar from "./SearchBar";
+import CartDrawer from "./CartDrawer";
+import CompareTray from "./CompareTray";
 
-export const Logo = () => (
-  <Link to="/" className="flex items-center gap-2 font-extrabold tracking-tight">
-    <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg ring-1 ring-white/20" />
-    <span>BARAKA <span className="text-cyan-accent">RWANDA</span></span>
+export const Logo = ({ light = true, compact = false }) => (
+  <Link to="/" className="flex shrink-0 items-center gap-2 font-extrabold tracking-tight" aria-label="BARAKA RWANDA home">
+    <img src="/icon.svg" alt="" className="h-8 w-8 rounded-control ring-1 ring-white/20" />
+    {!compact && (
+      <span className={cn("text-[15px] leading-none sm:text-base", light ? "text-white" : "text-ink")}>
+        BARAKA <span className="text-accent">RWANDA</span>
+      </span>
+    )}
   </Link>
 );
 
-export default function Layout() {
+const CATEGORY_ICON = { Smartphones: "📱", Laptops: "💻", Televisions: "📺", Radios: "📻", Speakers: "🔊", Cameras: "📷", Printers: "🖨️", Accessories: "🎧" };
+
+export function ThemeToggle({ dark = false }) {
+  const { preference, setPreference } = useTheme();
+  const order = ["light", "dark", "system"];
+  const next = order[(order.indexOf(preference) + 1) % order.length];
+  const Icon = preference === "light" ? Sun : preference === "dark" ? Moon : Monitor;
+  return (
+    <button type="button" className={cn("btn-icon", dark && "text-slate-200 hover:bg-white/10 hover:text-white")} onClick={() => setPreference(next)}
+      aria-label={`Theme: ${preference}. Switch to ${next}`} title={`Theme: ${preference}`}>
+      <Icon className="h-[18px] w-[18px]" />
+    </button>
+  );
+}
+
+export function LanguageSwitcher({ dark = false }) {
+  const { i18n } = useTranslation();
+  const next = i18n.language === "rw" ? "en" : "rw";
+  return (
+    <button type="button" className={cn("btn-icon gap-1 text-xs font-bold", dark && "w-auto px-2 text-slate-200 hover:bg-white/10 hover:text-white")}
+      onClick={() => i18n.changeLanguage(next)} aria-label={`Change language to ${next === "rw" ? "Kinyarwanda" : "English"}`}>
+      <Globe className="h-4 w-4" /><span>{i18n.language === "rw" ? "RW" : "EN"}</span>
+    </button>
+  );
+}
+
+function NavItem({ to, children, end }) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => cn("relative flex items-center gap-1.5 whitespace-nowrap rounded-control px-3 py-2 text-sm font-semibold transition", isActive ? "text-accent" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
+      {({ isActive }) => (<>{children}{isActive && <span className="absolute inset-x-3 -bottom-[9px] h-0.5 rounded-full bg-accent" aria-hidden="true" />}</>)}
+    </NavLink>
+  );
+}
+
+function NotificationsMenu() {
+  const { user } = useAuth();
+  const q = useApi("/account/notifications", null, { enabled: !!user, staleTime: 30_000 });
+  const list = q.data ?? [];
+  const unread = list.filter((n) => !n.read).length;
+  return (
+    <Dropdown trigger={({ toggle, open, id }) => (
+      <button type="button" id={id} aria-expanded={open} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} onClick={toggle} className="relative rounded-control p-2 text-slate-200 transition hover:bg-white/10 hover:text-white">
+        <Bell className="h-[18px] w-[18px]" />
+        {unread > 0 && <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-navy">{unread}</span>}
+      </button>
+    )} panelClass="w-80 p-0">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <p className="text-sm font-bold">Notifications</p>
+        <Link to="/account?tab=notifications" className="text-xs font-semibold text-brand">View all</Link>
+      </div>
+      <div className="max-h-80 overflow-y-auto">
+        {q.isLoading && <p className="p-4 text-sm text-ink-muted">Loading…</p>}
+        {q.isError && <p role="alert" className="p-4 text-sm text-danger">Could not load notifications.</p>}
+        {q.isSuccess && list.length === 0 && <div className="p-2"><Empty message="No notifications yet." icon={Bell} /></div>}
+        {(list ?? []).slice(0, 6).map((n) => (
+          <div key={n.id} className={cn("border-b border-line/60 px-4 py-2.5 text-sm last:border-0", !n.read && "bg-brand/5")}>
+            <p className="font-semibold">{n.title}</p>
+            <p className="text-xs text-ink-muted">{n.body}</p>
+            <p className="mt-0.5 text-2xs text-ink-muted">{when(n.createdAt)}</p>
+          </div>
+        ))}
+      </div>
+    </Dropdown>
+  );
+}
+
+function AccountMenu() {
+  const { user, isStaff, can, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user) {
+    return (
+      <div className="hidden items-center gap-1 sm:flex">
+        <Link to="/login" className="btn-outline btn-sm border-white/20 bg-transparent text-white hover:border-accent hover:text-accent">Sign in</Link>
+        <Link to="/register" className="btn-accent btn-sm hidden md:inline-flex">Create account</Link>
+      </div>
+    );
+  }
+  return (
+    <Dropdown trigger={({ toggle, open, id }) => (
+      <button type="button" id={id} aria-expanded={open} aria-label="Account menu" onClick={toggle} className="flex items-center gap-2 rounded-control p-1 pr-2 text-white transition hover:bg-white/10">
+        <Avatar name={user.fullName} size="sm" className="bg-white/15 text-accent" />
+        <span className="hidden max-w-28 truncate text-xs font-semibold xl:block">{user.fullName?.split(" ")[0]}</span>
+        <ChevronDown className="hidden h-3.5 w-3.5 text-slate-300 sm:block" />
+      </button>
+    )} panelClass="w-60">
+      <div className="border-b border-line px-3 py-2">
+        <p className="truncate text-sm font-bold">{user.fullName}</p>
+        <p className="truncate text-xs text-ink-muted">{user.email}</p>
+      </div>
+      <Link to="/account" className="flex items-center gap-2 rounded-control px-3 py-2 text-sm hover:bg-elevated"><User className="h-4 w-4 text-ink-muted" />My account</Link>
+      <Link to="/account?tab=orders" className="flex items-center gap-2 rounded-control px-3 py-2 text-sm hover:bg-elevated"><Package className="h-4 w-4 text-ink-muted" />My orders</Link>
+      <Link to="/wishlist" className="flex items-center gap-2 rounded-control px-3 py-2 text-sm hover:bg-elevated"><Heart className="h-4 w-4 text-ink-muted" />Wishlist</Link>
+      {can("DELIVERY_EXECUTE") && <Link to="/delivery" className="flex items-center gap-2 rounded-control px-3 py-2 text-sm hover:bg-elevated"><Truck className="h-4 w-4 text-ink-muted" />My deliveries</Link>}
+      {isStaff && <Link to="/admin" className="flex items-center gap-2 rounded-control px-3 py-2 text-sm hover:bg-elevated"><LayoutDashboard className="h-4 w-4 text-ink-muted" />Staff dashboard</Link>}
+      <button type="button" onClick={() => logout().then(() => navigate("/"))} className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"><LogOut className="h-4 w-4" />Sign out</button>
+    </Dropdown>
+  );
+}
+
+function MegaMenu({ onNavigate }) {
+  const store = useApi("/public/store", null, { staleTime: 300_000 }).data;
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const close = () => setOpen(false);
+  const go = (to) => { close(); onNavigate?.(); navigate(to); };
+  return (
+    <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 rounded-control px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/5 hover:text-white">
+        Categories <ChevronDown className={cn("h-3.5 w-3.5 transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-dropdown w-[min(64rem,calc(100vw-2rem))] pt-2 animate-pop">
+          <div className="rounded-card border border-line bg-card p-5 text-ink shadow-e3">
+            <div className="grid gap-5 lg:grid-cols-[1fr_15rem]">
+              <div>
+                <p className="mb-3 text-2xs font-bold uppercase tracking-wider text-ink-muted">Shop by category</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  {(store?.categories ?? []).map((c) => (
+                    <button key={c.id} type="button" onClick={() => go(`/shop?category=${c.id}`)}
+                      className="group flex items-center gap-3 rounded-control border border-transparent p-2 text-left transition hover:border-line hover:bg-elevated">
+                      <span className="grid h-10 w-10 place-items-center rounded-control bg-brand/10 text-lg" aria-hidden="true">{CATEGORY_ICON[c.name] ?? "🔌"}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold group-hover:text-brand">{c.name}</span>
+                        <span className="block text-2xs text-ink-muted">View products</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <aside className="rounded-card bg-gradient-to-br from-navy to-brand p-4 text-white">
+                <Sparkles className="mb-2 h-5 w-5 text-accent" />
+                <p className="font-bold">Featured picks</p>
+                <p className="mt-1 text-xs text-slate-300">Hand-picked electronics with warranties.</p>
+                <div className="mt-3 flex flex-col gap-1.5 text-sm font-semibold">
+                  <Link to="/shop?sort=price_asc" onClick={close} className="text-accent hover:underline">Affordable electronics →</Link>
+                  <Link to="/promotions" onClick={close} className="text-white hover:underline">Special offers →</Link>
+                  <Link to="/shop?sort=newest" onClick={close} className="text-white hover:underline">New arrivals →</Link>
+                  <Link to="/services" onClick={close} className="text-white hover:underline">Digital services →</Link>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const QUICK = [["Featured", "featured"], ["Affordable", "price_asc"], ["Top rated", "rating"], ["Newest", "newest"]];
+
+function Header() {
   const { t } = useTranslation();
   const { user, can, isStaff, logout } = useAuth();
-  const { count } = useCart();
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
+  const { count, total } = useCart();
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearch, setMobileSearch] = useState(false);
   const navigate = useNavigate();
-  const store = useApi("/public/store").data;
-  const setting = (k) => store?.settings.find((s) => s.key === k)?.value;
-  const link = ({ isActive }) => `rounded-lg px-3 py-2 text-sm font-semibold ${isActive ? "bg-white/10 text-cyan-accent" : "text-slate-200 hover:text-white"}`;
-  const search = (e) => { e.preventDefault(); navigate(`/shop?q=${encodeURIComponent(q)}`); setOpen(false); };
+  const location = useLocation();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => { setMobileOpen(false); setMobileSearch(false); }, [location.pathname, location.search]);
+
+  const mobileLink = ({ isActive }) => cn("flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold", isActive ? "bg-brand/10 text-brand" : "text-ink hover:bg-elevated");
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:bg-white focus:p-2">Skip to content</a>
-      <header className="sticky top-0 z-30 bg-navy text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <Logo />
-          <form onSubmit={search} role="search" className="order-last flex w-full items-center rounded-lg bg-white md:order-none md:mx-4 md:w-auto md:flex-1">
-            <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search products" placeholder={t("nav.search")} className="w-full rounded-lg px-3 py-2 text-sm text-navy focus:outline-none" />
-            <button aria-label="Search" className="px-3 text-navy"><Search className="h-4 w-4" /></button>
-          </form>
-          <Link to="/cart" className="relative ml-auto rounded-lg p-2 hover:bg-white/10" aria-label={`${t("nav.cart")}, ${count} items`}>
-            <ShoppingCart className="h-5 w-5" />
-            {count > 0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-cyan-accent px-1.5 text-[10px] font-bold text-navy">{count}</span>}
-          </Link>
-          <button className="rounded-lg p-2 md:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Menu className="h-5 w-5" /></button>
+    <header className={cn("sticky top-0 z-header bg-navy text-white transition-shadow", scrolled ? "shadow-e3" : "")}>
+      <div className="bg-navy">
+        <div className={cn("page-wrap flex items-center gap-2 transition-all duration-200 sm:gap-3", scrolled ? "py-2" : "py-3")}>
+          <button type="button" className="btn-icon text-white hover:bg-white/10 lg:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu className="h-5 w-5" /></button>
+          <Logo compact={scrolled} />
+          <div className="mx-auto hidden w-full max-w-2xl flex-1 md:block">
+            <SearchBar />
+          </div>
+          <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+            <button type="button" className="btn-icon text-slate-200 hover:bg-white/10 md:hidden" aria-label="Search products" onClick={() => setMobileSearch(true)}><Search className="h-[18px] w-[18px]" /></button>
+            <div className="hidden sm:block"><LanguageSwitcher dark /></div>
+            <div className="hidden sm:block"><ThemeToggle dark /></div>
+            <button type="button" onClick={() => navigate("/cart")} className="relative flex items-center gap-2 rounded-control px-2 py-1.5 transition hover:bg-white/10" aria-label={`Cart, ${count} items`}>
+              <span className="relative">
+                <ShoppingCart className="h-5 w-5" />
+                {count > 0 && <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-navy" aria-live="polite">{count}</span>}
+              </span>
+              {count > 0 && <span className="hidden text-xs font-bold lg:inline">RWF {new Intl.NumberFormat("en-RW").format(total)}</span>}
+            </button>
+            <AccountMenu />
+          </div>
         </div>
-        <nav onClick={() => setOpen(false)} className={`mx-auto max-w-6xl flex-col gap-1 px-4 pb-2 md:flex md:flex-row md:items-center ${open ? "flex" : "hidden"}`}>
-          <NavLink to="/shop" className={link}>{t("nav.shop")}</NavLink>
-          <NavLink to="/services" className={link}>{t("nav.services")}</NavLink>
-          <NavLink to="/support" className={link}>{t("nav.support")}</NavLink>
+      </div>
+
+      <div className="hidden border-t border-white/10 bg-navy-800 lg:block">
+        <div className="page-wrap flex items-center gap-0.5">
+          <NavItem to="/shop" end>{t("nav.shop")}</NavItem>
+          <MegaMenu />
+          <NavItem to="/services">{t("nav.services")}</NavItem>
+          <NavItem to="/promotions">{t("nav.promotions")}</NavItem>
+          <NavItem to="/support">{t("nav.support")}</NavItem>
           <span className="flex-1" />
+          <NavItem to="/wishlist"><Heart className="h-4 w-4" />{t("nav.wishlist")}</NavItem>
+          <NavItem to="/account"><User className="h-4 w-4" />{t("nav.account")}</NavItem>
+          {user && <NotificationsMenu />}
+          {isStaff && <Link to="/admin" className="ml-1 hidden items-center gap-1.5 rounded-control bg-accent/15 px-3 py-1.5 text-xs font-bold text-accent transition hover:bg-accent/25 xl:flex"><LayoutDashboard className="h-3.5 w-3.5" />Staff area</Link>}
           {user ? (
-            <>
-              <NavLink to="/wishlist" className={link}><Heart className="mr-1 inline h-4 w-4" />{t("nav.wishlist")}</NavLink>
-              <NavLink to="/account" className={link}><User className="mr-1 inline h-4 w-4" />{t("nav.account")}</NavLink>
-              {can("DELIVERY_EXECUTE") && <NavLink to="/delivery" className={link}><Truck className="mr-1 inline h-4 w-4" />{t("nav.deliveries")}</NavLink>}
-              {isStaff && <NavLink to="/admin" className={link}><LayoutDashboard className="mr-1 inline h-4 w-4" />{t("nav.staff")}</NavLink>}
-              <button className="rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:text-white" onClick={() => logout().then(() => navigate("/"))}><LogOut className="mr-1 inline h-4 w-4" />{t("nav.signOut")}</button>
-            </>
-          ) : <NavLink to="/login" className={link}>{t("nav.signIn")}</NavLink>}
-        </nav>
-      </header>
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 animate-enter px-4 py-5"><Outlet /></main>
-      <footer className="mt-8 bg-navy py-8 text-sm text-slate-300">
-        <div className="mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-3">
-          <div><Logo /><p className="mt-2">{setting("business_address")}</p><p>{setting("business_phone")}</p></div>
-          <div className="flex flex-col gap-1"><Link to="/shop">Shop electronics</Link><Link to="/services">Digital services</Link><Link to="/support">Warranty and repair status</Link></div>
-          <p>BARAKA provides assistance with online services. It is not an official representative of Irembo, RRA, RSSB, RDB, RURA or any government institution.</p>
+            <button type="button" onClick={() => logout().then(() => navigate("/"))} className="ml-1 rounded-control px-2 py-2 text-xs font-semibold text-slate-300 hover:text-white" aria-label={t("nav.signOut")}><LogOut className="h-4 w-4" /></button>
+          ) : (
+            <NavLink to="/login" className="ml-2 rounded-control px-3 py-2 text-sm font-semibold text-accent hover:underline">{t("nav.signIn")}</NavLink>
+          )}
         </div>
-      </footer>
+      </div>
+
+      <Drawer open={mobileSearch} onClose={() => setMobileSearch(false)} title="Search" side="right">
+        <SearchBar autoFocus variant="overlay" onNavigate={() => setMobileSearch(false)} />
+        <div className="mt-4 flex flex-wrap gap-2">
+          {QUICK.map(([label, sort]) => <Link key={sort} to={`/shop?sort=${sort}`} className="chip" onClick={() => setMobileSearch(false)}>{label}</Link>)}
+        </div>
+      </Drawer>
+
+      <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} title="Menu" side="left">
+        <div className="space-y-1">
+          <NavLink to="/" end className={mobileLink}><HomeIcon className="h-4 w-4" />Home</NavLink>
+          <NavLink to="/shop" className={mobileLink}><ShoppingBag className="h-4 w-4" />Shop all products</NavLink>
+          <NavLink to="/services" className={mobileLink}><Sparkles className="h-4 w-4" />Digital services</NavLink>
+          <NavLink to="/promotions" className={mobileLink}><Megaphone className="h-4 w-4" />Promotions</NavLink>
+          <NavLink to="/support" className={mobileLink}><Settings className="h-4 w-4" />Support</NavLink>
+          <div className="my-2 border-t border-line" />
+          <NavLink to="/wishlist" className={mobileLink}><Heart className="h-4 w-4" />Wishlist</NavLink>
+          <NavLink to="/account" className={mobileLink}><User className="h-4 w-4" />My account</NavLink>
+          {user && <NavLink to="/account?tab=notifications" className={mobileLink}><Bell className="h-4 w-4" />Notifications</NavLink>}
+          {can("DELIVERY_EXECUTE") && <NavLink to="/delivery" className={mobileLink}><Truck className="h-4 w-4" />My deliveries</NavLink>}
+          {isStaff && <NavLink to="/admin" className={mobileLink}><LayoutDashboard className="h-4 w-4" />Staff dashboard</NavLink>}
+          {!user && <NavLink to="/login" className={mobileLink}><UserCog className="h-4 w-4" />Sign in</NavLink>}
+        </div>
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 text-2xs font-bold uppercase tracking-wide text-ink-muted">Categories</p>
+          <MobileCategories />
+        </div>
+        <div className="mt-4 flex items-center justify-between rounded-control bg-elevated p-2">
+          <LanguageSwitcher /><ThemeToggle />
+        </div>
+      </Drawer>
+    </header>
+  );
+}
+
+function MobileCategories() {
+  const store = useApi("/public/store", null, { staleTime: 300_000 }).data;
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {(store?.categories ?? []).map((c) => (
+        <Link key={c.id} to={`/shop?category=${c.id}`} className="truncate rounded-control px-2 py-1.5 text-sm text-ink-muted hover:bg-elevated hover:text-brand">
+          {CATEGORY_ICON[c.name] ?? "•"} {c.name}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function MainFooter() {
+  const store = useApi("/public/store", null, { staleTime: 300_000 }).data;
+  const setting = (k) => store?.settings?.find((s) => s.key === k)?.value;
+  const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [status, setStatus] = useState("");
+  const subscribe = async (e) => {
+    e.preventDefault();
+    if (!email || !consent) { setStatus("Enter your email and tick consent."); return; }
+    try {
+      await catalogApi.newsletter({ email, consent });
+      setStatus("Thank you. You are subscribed."); setEmail("");
+    } catch { setStatus("Could not subscribe now. Try again later."); }
+  };
+  return (
+    <footer className="mt-16 bg-navy text-slate-300">
+      <div className="page-wrap grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
+        <div>
+          <Logo />
+          <p className="mt-3 max-w-xs text-sm leading-relaxed">Affordable electronics and friendly help with online services, from Huye to all of Rwanda.</p>
+          <address className="mt-3 space-y-1 text-sm not-italic">
+            {setting("business_address") && <p>{setting("business_address")}</p>}
+            {setting("business_phone") && <p><a className="hover:text-white" href={`tel:${setting("business_phone")}`}>{setting("business_phone")}</a></p>}
+          </address>
+          <div className="mt-3 flex gap-2">
+            {[["Facebook", "https://www.facebook.com"], ["Instagram", "https://www.instagram.com"], ["WhatsApp", "https://wa.me/"], ["X", "https://x.com"]].map(([label, href]) => (
+              <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="grid h-8 w-8 place-items-center rounded-control bg-white/10 text-xs font-bold transition hover:bg-accent hover:text-navy">{label[0]}</a>
+            ))}
+          </div>
+        </div>
+        <nav aria-label="Quick links">
+          <h2 className="mb-3 text-2xs font-bold uppercase tracking-wider text-white">Quick links</h2>
+          <ul className="space-y-2 text-sm">
+            <li><Link className="hover:text-white" to="/shop">Shop electronics</Link></li>
+            <li><Link className="hover:text-white" to="/services">Digital services</Link></li>
+            <li><Link className="hover:text-white" to="/promotions">Promotions</Link></li>
+            <li><Link className="hover:text-white" to="/support">Support and repairs</Link></li>
+            <li><Link className="hover:text-white" to="/account">My account</Link></li>
+          </ul>
+        </nav>
+        <nav aria-label="Categories">
+          <h2 className="mb-3 text-2xs font-bold uppercase tracking-wider text-white">Categories</h2>
+          <ul className="space-y-2 text-sm">
+            {(store?.categories ?? []).slice(0, 7).map((c) => <li key={c.id}><Link className="hover:text-white" to={`/shop?category=${c.id}`}>{c.name}</Link></li>)}
+          </ul>
+        </nav>
+        <div>
+          <h2 className="mb-3 text-2xs font-bold uppercase tracking-wider text-white">Offers by email</h2>
+          <form onSubmit={subscribe} className="space-y-2">
+            <label className="sr-only" htmlFor="newsletter-email">Email address</label>
+            <input id="newsletter-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="input bg-white/10 text-white placeholder:text-slate-400" />
+            <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-accent" />I agree to receive offers. I can unsubscribe at any time.</label>
+            <button type="submit" className="btn-accent btn-sm w-full">Subscribe</button>
+            {status && <p role="status" className="text-xs text-accent">{status}</p>}
+          </form>
+          <div className="mt-4">
+            <p className="mb-2 text-2xs font-bold uppercase tracking-wider text-white">Payments accepted</p>
+            <div className="flex flex-wrap gap-1.5 text-2xs">
+              {["MTN MoMo", "Airtel Money", "Bank transfer", "Cash on delivery"].map((p) => <span key={p} className="rounded-control border border-white/15 px-2 py-1">{p}</span>)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="page-wrap flex flex-col gap-3 py-5 text-xs md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} BARAKA RWANDA. All rights reserved.</p>
+          <div className="flex flex-wrap gap-4">
+            <Link to="/support#privacy" className="hover:text-white">Privacy</Link>
+            <Link to="/support#terms" className="hover:text-white">Terms</Link>
+            <Link to="/support#delivery" className="hover:text-white">Delivery</Link>
+          </div>
+        </div>
+        <p className="page-wrap pb-6 text-xs leading-relaxed text-slate-400">
+          BARAKA is a private business. It is not an official government platform and is not an official representative of Irembo, RRA, RSSB, RDB, RURA or any government institution.
+        </p>
+      </div>
+    </footer>
+  );
+}
+
+function MobileBottomNav() {
+  const { count } = useCart();
+  const { user } = useAuth();
+  const item = ({ isActive }) => cn("relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold", isActive ? "text-brand" : "text-ink-muted");
+  return (
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-header border-t border-line bg-card/95 backdrop-blur lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="flex">
+        <NavLink to="/" end className={item}><HomeIcon className="h-5 w-5" />Home</NavLink>
+        <NavLink to="/shop" className={item}><ShoppingBag className="h-5 w-5" />Shop</NavLink>
+        <NavLink to="/services" className={item}><Sparkles className="h-5 w-5" />Services</NavLink>
+        <NavLink to="/cart" className={item}>
+          <span className="relative"><ShoppingCart className="h-5 w-5" />{count > 0 && <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">{count}</span>}</span>Cart
+        </NavLink>
+        <NavLink to={user ? "/account" : "/login"} className={item}><User className="h-5 w-5" />{user ? "Account" : "Sign in"}</NavLink>
+      </div>
+    </nav>
+  );
+}
+
+export default function Layout() {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <a href="#main" className="sr-only z-toast rounded-control bg-card px-4 py-2 font-semibold text-brand focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <Header />
+      <main id="main" tabIndex={-1} className="page-wrap flex-1 py-6 pb-28 outline-none lg:pb-10"><Outlet /></main>
+      <MainFooter />
+      <CartDrawer />
+      <CompareTray />
+      <MobileBottomNav />
     </div>
   );
 }
