@@ -50,7 +50,7 @@ Covered flows:
 | Home | Store renders (categories, featured rail, product price, trust items) and the hero CTA opens `/shop`. |
 | Shop | Listing count, sort by price changes URL, API query and card order; category radio filters to one result; clearing filters restores all; product link opens `/product/3`. |
 | Add to cart | Product page adds to cart, drawer opens with the line, quantity increase doubles the subtotal, "View cart" shows the cart page with 2 items, total and checkout link. |
-| Checkout (signed-in customer) | Mock session signs the customer in; all 4 steps validate: prefilled contact, Huye zone and province → district → sector cascade, cash on delivery, review and terms; order is placed to `/orders/99?new=1` with the success banner; the captured request checks items, zone, address, payment method and the Idempotency-Key header. |
+| Checkout (signed-in customer) | Mock session signs the customer in; all 4 steps validate: prefilled contact, Kigali city zone and Kigali province → Gasabo district → Kimironko sector cascade, cash on delivery, review and terms; order is placed to `/orders/99?new=1` with the success banner; the captured request checks items, zone, address, payment method and the Idempotency-Key header. |
 | Admin role guard | Signed-out visitor is redirected to `/login`; a customer sees "You do not have permission to view this page."; a staff user sees the dashboard. |
 
 Each test also asserts that no unexpected API path reached the mock (the `unhandled` list is empty).

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BarChart3, Bell, Boxes, ClipboardList, CreditCard, FileSearch, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Package, PanelLeftClose, PanelLeftOpen, PlusCircle, Receipt, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Ticket, Truck, Users, Warehouse, X } from "lucide-react";
+import { Activity, BarChart3, Bell, Boxes, ClipboardList, CreditCard, FileSearch, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Package, PanelLeftClose, PanelLeftOpen, PlusCircle, Receipt, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, Star, Store, Ticket, Truck, Users, Warehouse, Wrench, X } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { Avatar, Dropdown, ErrorState } from "../../components/ui";
@@ -12,9 +12,14 @@ import ResourcePage from "./ResourcePage";
 import { RESOURCES } from "./resources";
 import { Deliveries, Inventory, Orders, Pos } from "./Operations";
 import { AuditLog, Dashboard, Refunds, Reports, Settings as SettingsPage, Users as UsersPage } from "./Management";
+import { HealthCheck } from "./HealthCheck";
 
+const RESOURCE_ICON = { products: Package, categories: Boxes, brands: Star, "digital-services": FileText, promotions: Megaphone, advertisements: Megaphone, content: FileText, purchases: Receipt, suppliers: Users, warehouses: Warehouse, "delivery-zones": Truck, expenses: CreditCard, repairs: Wrench, warranties: ShieldCheck };
+const res = (name, label) => [`manage/${name}`, label ?? RESOURCES[name].title, [RESOURCES[name].permission], RESOURCE_ICON[name] ?? FileText];
+
+/** Sidebar sections: Overview, Sales, Stock, Services, People, Reports, Settings. */
 const NAV_GROUPS = [
-  { label: "Overview", items: [["", "Dashboard", null, LayoutDashboard]] },
+  { label: "Overview", items: [["", "Dashboard", null, LayoutDashboard], ["health", "Platform health", ["ROLE_MANAGE"], Activity]] },
   {
     label: "Sales",
     items: [
@@ -22,39 +27,39 @@ const NAV_GROUPS = [
       ["pos", "Counter sale", ["ORDER_MANAGE", "PAYMENT_RECORD"], Store],
       ["deliveries", "Deliveries", ["DELIVERY_ASSIGN"], Truck],
       ["refunds", "Refunds", ["REFUND_APPROVE", "FINANCE_READ"], RefreshCw],
+      res("promotions", "Promotions and coupons"),
+      res("advertisements", "Advertising and banners"),
+      res("content", "Website banners"),
     ],
   },
   {
-    label: "Operations",
+    label: "Stock",
     items: [
       ["inventory", "Inventory", ["STOCK_IN", "STOCK_OUT", "PRODUCT_READ"], Warehouse],
-      ["requests", "Service requests", ["SERVICE_REQUEST_HANDLE"], ClipboardList],
-      ["tickets", "Support tickets", ["SUPPORT_HANDLE"], Ticket],
+      res("products"), res("categories"), res("brands"), res("suppliers"), res("purchases"), res("warehouses"), res("delivery-zones"),
     ],
   },
   {
-    label: "Administration",
+    label: "Services",
     items: [
-      ["reports", "Reports", ["REPORT_EXPORT", "FINANCE_READ"], BarChart3],
-      ["users", "Users and roles", ["USER_MANAGE"], Users],
+      ["requests", "Service requests", ["SERVICE_REQUEST_HANDLE"], ClipboardList],
+      ["tickets", "Support tickets", ["SUPPORT_HANDLE"], Ticket],
+      res("digital-services", "Platform services"), res("repairs", "Repair jobs"), res("warranties", "Warranties"),
+    ],
+  },
+  { label: "People", items: [["users", "Users and roles", ["USER_MANAGE"], Users]] },
+  { label: "Reports", items: [["reports", "Reports", ["REPORT_EXPORT", "FINANCE_READ"], BarChart3], res("expenses", "Expenses")] },
+  {
+    label: "Settings",
+    items: [
       ["settings", "Settings", ["SYSTEM_SETTINGS_MANAGE"], Settings],
-      ["audit", "Audit log", ["AUDIT_LOG_READ"], FileSearch],
+      ["audit", "Audit log", ["ROLE_MANAGE"], FileSearch],
     ],
   },
 ];
 
-const RESOURCE_GROUPS = [
-  ["Catalog", ["products", "categories", "brands", "digital-services"]],
-  ["Marketing", ["promotions", "advertisements", "content"]],
-  ["Stock & buying", ["purchases", "suppliers", "warehouses", "delivery-zones"]],
-  ["Finance", ["expenses"]],
-  ["Service desk", ["repairs", "warranties"]],
-];
-
-const RESOURCE_ICON = { products: Package, categories: Boxes, brands: Star, "digital-services": FileText, promotions: Megaphone, advertisements: Megaphone, content: FileText, purchases: Receipt, suppliers: Users, warehouses: Warehouse, "delivery-zones": Truck, expenses: CreditCard, repairs: Ticket, warranties: ShieldCheck };
-
-const ROUTE_COMPONENTS = { "": Dashboard, orders: Orders, pos: Pos, inventory: Inventory, deliveries: Deliveries, requests: RequestQueue, tickets: Tickets, refunds: Refunds, reports: Reports, users: UsersPage, settings: SettingsPage, audit: AuditLog };
-const PAGES = NAV_GROUPS.flatMap((g) => g.items).map(([path, , perms]) => [path, perms, ROUTE_COMPONENTS[path]]);
+const ROUTE_COMPONENTS = { "": Dashboard, health: HealthCheck, orders: Orders, pos: Pos, inventory: Inventory, deliveries: Deliveries, requests: RequestQueue, tickets: Tickets, refunds: Refunds, reports: Reports, users: UsersPage, settings: SettingsPage, audit: AuditLog };
+const PAGES = NAV_GROUPS.flatMap((g) => g.items).filter(([path]) => !path.startsWith("manage/")).map(([path, , perms]) => [path, perms, ROUTE_COMPONENTS[path]]);
 
 function useAllowed() {
   const { can } = useAuth();
@@ -62,7 +67,7 @@ function useAllowed() {
 }
 
 function SidebarContent({ collapsed, onNavigate }) {
-  const { can, isSuperAdmin } = useAuth();
+  const { isSuperAdmin } = useAuth();
   const allowed = useAllowed();
   const link = ({ isActive }) => cn("group flex items-center gap-2.5 rounded-control px-3 py-2 text-sm font-semibold transition", isActive ? "bg-elevated text-ink shadow-[inset_3px_0_0_rgb(var(--c-text))]" : "text-ink-muted hover:bg-elevated hover:text-ink", collapsed && "justify-center px-2");
   return (
@@ -79,27 +84,6 @@ function SidebarContent({ collapsed, onNavigate }) {
                   <Icon className="h-[18px] w-[18px] shrink-0" />{!collapsed && <span className="truncate">{label}</span>}
                 </NavLink>
               ))}
-            </div>
-          </div>
-        );
-      })}
-
-      {!collapsed && <p className="mb-1 mt-2 px-3 text-2xs font-bold uppercase tracking-wider text-ink-muted">Manage records</p>}
-      {RESOURCE_GROUPS.map(([group, names]) => {
-        const items = names.filter((n) => RESOURCES[n] && can(RESOURCES[n].permission));
-        if (!items.length) return null;
-        return (
-          <div key={group} className="mb-2">
-            {!collapsed && <p className="mb-0.5 px-3 text-2xs font-semibold text-ink-muted">{group}</p>}
-            <div className="space-y-0.5">
-              {items.map((name) => {
-                const Icon = RESOURCE_ICON[name] ?? FileText;
-                return (
-                  <NavLink key={name} to={`/admin/manage/${name}`} onClick={onNavigate} className={link} title={collapsed ? RESOURCES[name].title : undefined}>
-                    <Icon className="h-[18px] w-[18px] shrink-0" />{!collapsed && <span className="truncate">{RESOURCES[name].title}</span>}
-                  </NavLink>
-                );
-              })}
             </div>
           </div>
         );

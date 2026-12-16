@@ -31,7 +31,8 @@ logging:
   pattern.level: "%5p [%X{cid:-}]"
 app:
   jwt-secret: ${JWT_SECRET:}
-  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  # Production: no default. Set CORS_ORIGINS to the exact website origins (comma separated).
+  cors-origins: ${CORS_ORIGINS:}
   public-url: ${PUBLIC_URL:http://localhost:5173}
   cookie-secure: ${COOKIE_SECURE:true}
   upload-dir: ${UPLOAD_DIR:./uploads}
@@ -46,3 +47,6 @@ app:
 spring:
   config.activate.on-profile: dev
   flyway.locations: classpath:db/migration,classpath:db/seed
+app:
+  # Development default: the Vite dev server ports. Override with CORS_ORIGINS when needed.
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}

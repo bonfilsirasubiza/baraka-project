@@ -37,7 +37,7 @@ class Base(unittest.TestCase):
         self.db.execute("INSERT INTO stock_movements(product_id,warehouse_id,quantity,type,unit_cost,reason) VALUES(%s,%s,%s,%s,%s,'test')", (pid, wh, qty, kind, cost))
     def balance(self, pid): return self.db.execute("SELECT coalesce(sum(on_hand),0),coalesce(sum(reserved),0) FROM inventory_balances WHERE product_id=%s", (pid,)).fetchone()
     def order(self, items, customer=None, method="MTN_MOMO", zone=None, coupon=None, idem=None, db=None):
-        return (db or self.db).execute("SELECT place_order(%s,'Test','+250788123456',%s::jsonb,%s,%s,"KG 11 Ave, near the market",%s,%s)",
+        return (db or self.db).execute("SELECT place_order(%s,'Test','+250788123456',%s::jsonb,%s,%s,'KG 11 Ave, near the market',%s,%s)",
             (customer, json.dumps([{"productId": p, "quantity": q} for p, q in items]), method, zone, coupon, idem)).fetchone()[0]
     def pay(self, oid):
         ref = uuid.uuid4().hex

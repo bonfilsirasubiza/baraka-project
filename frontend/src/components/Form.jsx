@@ -17,6 +17,7 @@ function rule(f) {
   if (f.type === "number") return check((v) => Number.isFinite(Number(v)) && Number(v) >= (f.min ?? 0), `Enter a number of at least ${f.min ?? 0}`);
   if (f.type === "email") return check((v) => /^\S+@\S+\.\S+$/.test(v), "Enter a valid email, for example you@example.com");
   if (f.type === "tel") return check((v) => PHONE.test(v), "Use the format +2507XXXXXXXX");
+  if (f.type === "url") return check((v) => /^https?:\/\/\S+$/.test(v), "Enter a full link starting with http:// or https://");
   return s;
 }
 export const schemaFor = (fields) => z.object(Object.fromEntries(fields.map((f) => [f.name, rule(f)])));
@@ -104,6 +105,7 @@ export function Form({ fields, values = {}, onSubmit, submitLabel = "Save", acti
                   {watch(f.name) && <img src={watch(f.name)} alt="Selected image preview" className="h-20 rounded-control object-cover" />}
                 </div>
               ) : <input id={id} className={cn("input", err && "border-danger focus:ring-danger/25")} aria-invalid={!!err} aria-describedby={err ? `${id}-err` : undefined} type={f.type === "password" ? "password" : f.type === "number" || f.type === "date" || f.type === "datetime-local" ? f.type : f.type === "email" ? "email" : "text"} inputMode={f.type === "number" ? "decimal" : f.type === "tel" ? "tel" : undefined} autoComplete={f.autoComplete ?? (f.type === "password" ? "current-password" : f.type === "email" ? "email" : undefined)} placeholder={f.placeholder} {...register(f.name)} />}
+            {f.note && <p className="mt-1 text-xs text-ink-muted">{f.note}</p>}
             {err && <p id={`${id}-err`} role="alert" className="mt-1 text-xs font-medium text-danger">{err.message}</p>}
           </div>
         );

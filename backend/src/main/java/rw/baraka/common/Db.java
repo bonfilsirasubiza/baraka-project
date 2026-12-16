@@ -49,6 +49,18 @@ public class Db {
         return Map.of("items", items, "total", total, "page", Math.max(0, page), "size", limit);
     }
 
+    /** True when the database error comes from the optional pg_trgm search extension (missing or broken). */
+    public static boolean isSearchExtensionFailure(Throwable e) {
+        for (Throwable c = e; c != null; c = c.getCause()) {
+            String m = c.getMessage() == null ? "" : c.getMessage().toLowerCase();
+            if (m.contains("pg_trgm") || m.contains("trgm") || m.contains("could not load library")
+                    || m.contains("could not access file") || (m.contains("operator does not exist") && m.contains("similarity"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Map<String, Object> row(ResultSet rs, int n) throws SQLException {
         ResultSetMetaData md = rs.getMetaData();
         Map<String, Object> out = new LinkedHashMap<>();

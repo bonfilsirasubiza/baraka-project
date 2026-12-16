@@ -30,6 +30,8 @@ const SOLAR_LAMP = "https://live.staticflickr.com/7365/15800747224_6985e2df23_b.
 const SOLAR_JARS = "https://live.staticflickr.com/2510/3763902109_a9a220e751_b.jpg"; // glowing solar jar lamps
 const PHONE_PAY = "https://live.staticflickr.com/65535/50125229703_84ef3de232_b.jpg"; // hand holding a phone showing a payment QR code
 const POWER_BANK_CHARGE = "https://live.staticflickr.com/5604/15409890170_c521da9a9f_b.jpg"; // phones charging from a power bank
+const HEADPHONES_GREY = u("1583394838336-acd977736f90", 900); // gray over-ear headphones on a white background
+const HEADPHONES_DESK = u("1546435770-a3e426bf472b", 900); // black over-ear headphones on a white desk
 
 export const HERO_SLIDES = [
   {
@@ -92,6 +94,8 @@ export const CATEGORY_IMAGES = {
   torches: { image: TORCHES, fallback: TORCH_ONE, alt: "Flashlight torches" },
   "multi-sockets": { image: POWER_STRIP, fallback: POWER_STRIP_2, alt: "A white multi-socket power strip with plugs" },
   "power-banks": { image: u("1609091839311-d5365f9ff1c5", 900), fallback: POWER_BANK_CHARGE, alt: "A power bank charging a phone" },
+  headphones: { image: HEADPHONES_GREY, fallback: HEADPHONES_DESK, alt: "Over-ear headphones on a white background" },
+  earbuds: { image: HEADPHONES_GREY, fallback: HEADPHONES_DESK, alt: "Over-ear headphones on a white background" },
 };
 
 const byCategory = {
@@ -102,6 +106,9 @@ const byCategory = {
   torches: CATEGORY_IMAGES.torches,
   "multi-sockets": CATEGORY_IMAGES["multi-sockets"],
   "power-banks": CATEGORY_IMAGES["power-banks"],
+  headphones: CATEGORY_IMAGES.headphones,
+  earbuds: CATEGORY_IMAGES.headphones,
+  earphones: CATEGORY_IMAGES.headphones,
 };
 
 /** Pick a matching online photo for a product when the shop has no photo of its own, or null for the icon tile. */
@@ -115,7 +122,7 @@ export function productImageFor(product) {
   if (/solar|led/.test(text)) return CATEGORY_IMAGES["solar-led-lights"];
   if (/multi|socket|plug/.test(text)) return CATEGORY_IMAGES["multi-sockets"];
   if (/telecommand|remote/.test(text)) return CATEGORY_IMAGES.telecommands;
-  if (/earbud|headphone|earphone/.test(text)) return null;
+  if (/earbud|headphone|earphone|headset/.test(text) || /earbud|headphone|earphone|headset/.test(key)) return CATEGORY_IMAGES.headphones;
   if (/smartphone|feature phone|tecno|itel|infinix|samsung|redmi/.test(text)) return CATEGORY_IMAGES.smartphones;
   return null;
 }

@@ -58,6 +58,7 @@ public class ResourceController {
                                                    @RequestBody Map<String, Object> body) {
         Resource r = resource(name);
         require(user, r.create());
+        validate(r, body, true);
         List<String> cols = new ArrayList<>();
         List<Object> args = new ArrayList<>();
         collect(r, body, cols, args, false);
@@ -79,6 +80,7 @@ public class ResourceController {
             @AuthenticationPrincipal AuthUser user, @RequestBody Map<String, Object> body) {
         Resource r = resource(name);
         require(user, r.update());
+        validate(r, body, false);
         Map<String, Object> before = row(r, id);
         if (r.table().equals("expenses") && !"PENDING".equals(before.get("status"))) {
             throw ApiException.bad("Only pending expenses can be edited");
@@ -110,6 +112,103 @@ public class ResourceController {
         db.update("UPDATE " + r.table() + " SET " + s[0] + "=? WHERE id=?", s[1], id);
         audit.log(user.id(), "DEACTIVATE", r.table(), id, before, row(r, id));
         return ApiResponse.done("Deactivated");
+    }
+
+    /** Backend validation for the managed modules. Keeps bad input out before it reaches SQL constraints. */
+    private static void validate(Resource r, Map<String, Object> body, boolean create) {
+        if (body == null) throw ApiException.bad("Nothing to save");
+        switch (r.table()) {
+            case "products" -> {
+                required(body, create, "name", "Product name");
+                required(body, create, "sku", "SKU");
+                required(body, create, "categoryId", "Category");
+                required(body, create, "price", "Price");
+                nonNegative(body, "price", "Price");
+                nonNegative(body, "discountPrice", "Discount price");
+                nonNegative(body, "purchaseCost", "Purchase cost");
+                nonNegative(body, "minStock", "Low-stock alert level");
+                nonNegative(body, "warrantyMonths", "Warranty months");
+                if (num(body.get("price")) != null && num(body.get("discountPrice")) != null && num(body.get("discountPrice")) >= num(body.get("price"))) {
+                    throw ApiException.bad("Discount price must be lower than the price");
+                }
+                if (body.get("condition") != null && !List.of("NEW", "USED", "REFURBISHED").contains(String.valueOf(body.get("condition")))) {
+                    throw ApiException.bad("Condition must be NEW, USED or REFURBISHED");
+                }
+                url(body, "imageUrl", "Online image URL");
+            }
+            case "categories" -> {
+                required(body, create, "name", "Category name");
+                required(body, create, "slug", "Slug");
+                String slug = text(body.get("slug"));
+                if (slug != null && !slug.matches("[a-z0-9][a-z0-9-]*")) throw ApiException.bad("Slug can use lowercase letters, numbers and dashes only");
+            }
+            case "brands", "warehouses" -> required(body, create, "name", "Name");
+            case "suppliers" -> {
+                required(body, create, "name", "Supplier name");
+                String email = text(body.get("email"));
+                if (email != null && !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) throw ApiException.bad("Enter a valid supplier email");
+            }
+            case "digital_services" -> {
+                required(body, create, "name", "Service name");
+                required(body, create, "description", "Description");
+                nonNegative(body, "price", "Starting price");
+                url(body, "officialUrl", "Official link");
+            }
+            case "advertising_campaigns" -> {
+                required(body, create, "name", "Campaign name");
+                required(body, create, "headline", "Headline");
+                required(body, create, "placement", "Placement");
+                url(body, "imageUrl", "Banner image URL");
+            }
+            case "cms_content" -> {
+                required(body, create, "slot", "Slot");
+                required(body, create, "title", "Title");
+                url(body, "imageUrl", "Banner image URL");
+            }
+            case "promotions" -> {
+                required(body, create, "name", "Promotion name");
+                required(body, create, "kind", "Kind");
+                required(body, create, "value", "Value");
+                nonNegative(body, "value", "Value");
+                nonNegative(body, "minOrder", "Minimum order");
+            }
+            default -> { }
+        }
+    }
+
+    private static void required(Map<String, Object> body, boolean create, String key, String label) {
+        if (!create) return;
+        Object v = body.get(key);
+        if (v == null || String.valueOf(v).isBlank()) throw ApiException.bad(label + " is required");
+    }
+
+    private static void nonNegative(Map<String, Object> body, String key, String label) {
+        Object raw = body.get(key);
+        if (raw == null || String.valueOf(raw).isBlank()) return;
+        Double n = num(raw);
+        if (n == null) throw ApiException.bad(label + " must be a number");
+        if (n < 0) throw ApiException.bad(label + " cannot be negative");
+    }
+
+    private static void url(Map<String, Object> body, String key, String label) {
+        String v = text(body.get(key));
+        if (v != null && !v.matches("^https?://[^\\s]+$")) throw ApiException.bad(label + " must start with http:// or https://");
+    }
+
+    private static String text(Object v) {
+        if (v == null) return null;
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    private static Double num(Object v) {
+        if (v == null) return null;
+        if (v instanceof Number n) return n.doubleValue();
+        try {
+            return Double.parseDouble(String.valueOf(v));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** On create, empty values are left out so that column defaults apply. On update they clear the column. */

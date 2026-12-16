@@ -77,7 +77,7 @@ export const STORE = {
   content: [],
   services: [],
   zones: [
-    { id: 1, name: "Huye", district: "Huye", fee: 1500, etaDays: 1, freeOver: 500000, codAllowed: true },
+    { id: 1, name: "Kigali city", district: "Kigali", fee: 1500, etaDays: 1, freeOver: 500000, codAllowed: true },
   ],
   settings: [],
   stats: { customers: 1250, servicesDone: 840, products: 3 },
@@ -98,7 +98,7 @@ export const STAFF = {
   fullName: "Eric Nkurunziza",
   email: "eric@baraka.rw",
   phone: "+250788000111",
-  district: "Huye",
+  district: "Gasabo",
   permissions: ["ORDER_MANAGE", "PRODUCT_READ", "STOCK_IN", "REPORT_EXPORT", "USER_MANAGE"],
 };
 

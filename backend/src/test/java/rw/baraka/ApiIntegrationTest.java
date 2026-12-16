@@ -21,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.jwt-secret=test-secret-test-secret-test-secret-123", "app.cookie-secure=false",
         "app.bootstrap.email=root@test.rw", "app.bootstrap.password=Str0ng-Test-Password",
+        "app.cors-origins=http://localhost:5173",
         "spring.flyway.locations=classpath:db/migration,classpath:db/seed"})
 class ApiIntegrationTest {
     @Container

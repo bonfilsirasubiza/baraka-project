@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import rw.baraka.auth.AuthUser;
 import rw.baraka.common.ApiException;
 import rw.baraka.common.ApiResponse;
+import rw.baraka.common.Audit;
 import rw.baraka.common.Db;
 
 @RestController
@@ -34,15 +36,21 @@ public class SupportController {
     public record Lookup(@NotBlank String code, @NotBlank String phone) {
     }
 
-    private final Db db;
+    private static final Set<String> STATUSES = Set.of("OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED");
+    private static final Set<String> PRIORITIES = Set.of("LOW", "NORMAL", "HIGH", "URGENT");
 
-    public SupportController(Db db) {
+    private final Db db;
+    private final Audit audit;
+
+    public SupportController(Db db, Audit audit) {
         this.db = db;
+        this.audit = audit;
     }
 
     @GetMapping("/tickets")
     public ApiResponse<List<Map<String, Object>>> tickets(@AuthenticationPrincipal AuthUser user) {
-        return ApiResponse.ok(db.list("SELECT id,subject,status,priority,sla_due_at,created_at FROM support_tickets WHERE ? OR customer_id=? ORDER BY id DESC LIMIT 200",
+        return ApiResponse.ok(db.list("SELECT t.id,t.subject,t.status,t.priority,t.assigned_to,t.sla_due_at,t.created_at,u.full_name AS customer,u.email AS customer_email "
+                + "FROM support_tickets t JOIN users u ON u.id=t.customer_id WHERE ? OR t.customer_id=? ORDER BY t.id DESC LIMIT 200",
                 user.can("SUPPORT_HANDLE"), user.id()));
     }
 
@@ -69,14 +77,24 @@ public class SupportController {
         if (((Number) t.get("customerId")).longValue() != user.id()) {
             db.call("SELECT notify_user(?, 'Support reply', ?)", t.get("customerId"), "We replied about: " + t.get("subject"));
         }
+        if (user.can("SUPPORT_HANDLE")) audit.log(user.id(), "TICKET_REPLY", "support_ticket", id, null, null);
         return ApiResponse.done("Sent");
     }
 
     @PutMapping("/tickets/{id}")
     public ApiResponse<Void> manage(@PathVariable long id, @RequestBody Manage m, @AuthenticationPrincipal AuthUser user) {
         if (!user.can("SUPPORT_HANDLE")) throw ApiException.forbidden();
+        if (m.status() != null && !STATUSES.contains(m.status())) throw ApiException.bad("Unknown ticket status");
+        if (m.priority() != null && !PRIORITIES.contains(m.priority())) throw ApiException.bad("Unknown ticket priority");
+        if (m.assignedTo() != null) {
+            Long ok = db.value(Long.class, "SELECT count(*) FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id "
+                    + "JOIN role_permissions rp ON rp.role_id=r.id AND rp.permission='SUPPORT_HANDLE' WHERE u.id=? AND u.status='ACTIVE'", m.assignedTo());
+            if (ok == null || ok == 0) throw ApiException.bad("That user cannot handle support tickets");
+        }
+        Map<String, Object> before = db.one("SELECT status,priority,assigned_to FROM support_tickets WHERE id=?", id);
         if (db.update("UPDATE support_tickets SET status=coalesce(?,status), priority=coalesce(?,priority), assigned_to=coalesce(?,assigned_to) WHERE id=?",
                 m.status(), m.priority(), m.assignedTo(), id) == 0) throw ApiException.notFound();
+        audit.log(user.id(), "TICKET_UPDATE", "support_ticket", id, before, m);
         return ApiResponse.done("Updated");
     }
 

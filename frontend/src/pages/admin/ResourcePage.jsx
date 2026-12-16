@@ -58,6 +58,7 @@ function Page({ name, def }) {
   const [deciding, setDeciding] = useState(null);
   const q = useApi(`/admin/resources/${name}`, { q: search, page, ...sort }, { placeholderData: (p) => p });
   const remove = useAction((id) => api.del(`/admin/resources/${name}/${id}`), () => { setRemoving(null); toast.success("Record deactivated"); });
+  const publish = useAction(({ id, published }) => api.put(`/admin/resources/${name}/${id}`, { published }), (_d, v) => toast.success(v.published ? "Product published" : "Product unpublished"));
   const receive = useAction(({ id, quantity }) => api.post(`/admin/inventory/purchases/${id}/receive`, { quantity }), () => { setReceiving(null); toast.success("Goods received into stock"); });
   const decide = useAction(({ id, approve }) => api.post(`/admin/expenses/${id}/decision`, { approve }), () => { setDeciding(null); toast.success("Decision saved"); });
 
@@ -87,6 +88,7 @@ function Page({ name, def }) {
       key: "actions", label: "Actions", render: (r) => (
         <div className="flex flex-wrap gap-1">
           {can(def.update ?? def.permission) && <button type="button" className="btn-outline btn-sm" onClick={() => { remove.reset(); setEditing(r); }}>Edit</button>}
+          {name === "products" && can("PRODUCT_UPDATE") && <button type="button" className="btn-outline btn-sm" disabled={publish.isPending} onClick={() => publish.mutate({ id: r.id, published: !r.published })}>{r.published ? "Unpublish" : "Publish"}</button>}
           {!def.noDelete && can(def.remove ?? def.permission) && <button type="button" className="btn-danger btn-sm" onClick={() => setRemoving(r)}>Deactivate</button>}
           {name === "purchases" && can("STOCK_IN") && ["ORDERED", "PARTIAL"].includes(r.status) && <button type="button" className="btn-primary btn-sm" onClick={() => setReceiving(r)}>Receive goods</button>}
           {name === "expenses" && can("EXPENSE_APPROVE") && r.status === "PENDING" && (
@@ -120,7 +122,7 @@ function Page({ name, def }) {
         <button type="button" className="btn-outline btn-sm" onClick={exportCsv} disabled={!q.data?.items?.length}><Download className="h-3.5 w-3.5" />Export CSV</button>
         {can(def.create ?? def.permission) && <button type="button" className="btn-primary btn-sm" onClick={() => { remove.reset(); setEditing({}); }}><Plus className="h-4 w-4" />Add new</button>}
       </PageHeader>
-      {[remove, receive, decide].map((a, i) => <Alert key={i} action={a} />)}
+      {[remove, receive, decide, publish].map((a, i) => <Alert key={i} action={a} />)}
       <Query q={q} skeleton={<Loading label="Loading records" />}>
         {(d) => <><Table rows={d.items} columns={columns} empty="No records found." rowKey={(r) => r.id} /><Pager data={d} page={page} setPage={setPage} /></>}
       </Query>

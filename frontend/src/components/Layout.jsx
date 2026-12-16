@@ -184,7 +184,7 @@ const QUICK = [["Featured", "featured"], ["Affordable", "price_asc"], ["Top rate
 function Header() {
   const { t } = useTranslation();
   const { user, can, isStaff, logout } = useAuth();
-  const { count, total } = useCart();
+  const { count } = useCart();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -201,7 +201,7 @@ function Header() {
   const mobileLink = ({ isActive }) => cn("flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold", isActive ? "bg-elevated text-ink" : "text-ink hover:bg-elevated");
 
   return (
-    <header className={cn("glass-dark sticky top-0 z-header border-b border-line text-ink transition-shadow duration-300", scrolled ? "shadow-e2" : "")}>
+    <header className={cn("glass-dark isolate sticky top-0 z-header border-b border-line text-ink transition-shadow duration-300", scrolled ? "shadow-e2" : "")}>
       {/* One single navbar row on desktop: logo, menu links, cart and account. */}
       <div className={cn("page-wrap relative flex items-center gap-2 transition-all duration-200 sm:gap-3", scrolled ? "py-2" : "py-3")}>
         <button type="button" className="btn-icon text-ink lg:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu className="h-5 w-5" strokeWidth={1.75} /></button>
@@ -215,7 +215,7 @@ function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
           <div className="hidden 2xl:block"><LanguageSwitcher dark /></div>
-          <div className="hidden 2xl:block"><ThemeToggle dark /></div>
+          <div className="hidden xl:block"><ThemeToggle dark /></div>
           <NavLink to="/wishlist" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-1.5 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex 2xl:hidden", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.wishlist")} title={t("nav.wishlist")}>
             <Heart className="h-4 w-4" /></NavLink>
           <NavLink to="/account" className={({ isActive }) => cn("hidden items-center gap-1.5 rounded-control px-1.5 py-2 text-sm font-semibold transition hover:bg-elevated lg:inline-flex 2xl:hidden", isActive ? "text-ink" : "text-ink-muted hover:text-ink")} aria-label={t("nav.account")} title={t("nav.account")}>

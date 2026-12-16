@@ -50,7 +50,7 @@ export default function HeroSlideshow({ slides = HERO_SLIDES }) {
       aria-roledescription="carousel"
       aria-label="Featured from Baraka"
       tabIndex={0}
-      className="outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      className="relative z-0 isolate outline-none focus-visible:ring-2 focus-visible:ring-ink"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

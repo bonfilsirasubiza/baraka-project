@@ -12,7 +12,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,6 +41,7 @@ import rw.baraka.common.Hashing;
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogController {
+    private static final Logger log = LoggerFactory.getLogger(CatalogController.class);
     /** Public columns only. purchase_cost and supplier are never exposed. */
     private static final String CARD = "SELECT p.id,p.sku,p.name,p.price,p.discount_price,p.condition,p.warranty_months,p.image_url,"
             + "p.featured,p.demo,c.name AS category,b.name AS brand,"
@@ -69,12 +74,37 @@ public class CatalogController {
             @RequestParam(required = false) String condition, @RequestParam(defaultValue = "false") boolean inStock,
             @RequestParam(required = false) Integer minRating, @RequestParam(defaultValue = "new") String sort,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
+        try {
+            return ApiResponse.ok(productPage(q, category, brand, minPrice, maxPrice, condition, inStock, minRating, sort, page, size, false));
+        } catch (DataAccessException e) {
+            if (!q.isBlank() && Db.isSearchExtensionFailure(e)) {
+                log.warn("pg_trgm search is not available; retrying with a simple text match");
+                try {
+                    return ApiResponse.ok(productPage(q, category, brand, minPrice, maxPrice, condition, inStock, minRating, sort, page, size, true));
+                } catch (DataAccessException again) {
+                    log.error("Product search failed even without pg_trgm", again);
+                    throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Search is not available right now. Please try again later.");
+                }
+            }
+            throw e;
+        }
+    }
+
+    /** Builds and runs the product list query. simpleSearch avoids the optional pg_trgm index. */
+    private Map<String, Object> productPage(String q, Long category, Long brand, BigDecimal minPrice, BigDecimal maxPrice,
+            String condition, boolean inStock, Integer minRating, String sort, int page, int size, boolean simpleSearch) {
         StringBuilder from = new StringBuilder(FROM);
         List<Object> args = new ArrayList<>();
         if (!q.isBlank()) {
-            from.append(" AND (p.search @@ websearch_to_tsquery('simple', ?) OR p.name ILIKE ?)");
-            args.add(q);
-            args.add("%" + q.trim() + "%");
+            if (simpleSearch) {
+                from.append(" AND (p.search @@ websearch_to_tsquery('simple', ?) OR strpos(lower(p.name), lower(?)) > 0)");
+                args.add(q);
+                args.add(q.trim());
+            } else {
+                from.append(" AND (p.search @@ websearch_to_tsquery('simple', ?) OR p.name ILIKE ?)");
+                args.add(q);
+                args.add("%" + q.trim() + "%");
+            }
         }
         if (category != null) {
             from.append(" AND (p.category_id=? OR c.parent_id=?)");
@@ -110,7 +140,7 @@ public class CatalogController {
             case "rating" -> "(SELECT coalesce(avg(r.rating),0) FROM reviews r WHERE r.product_id=p.id) DESC, p.id DESC";
             default -> "p.created_at DESC, p.id DESC";
         };
-        return ApiResponse.ok(db.page(CARD, from.toString(), order, page, size, args));
+        return db.page(CARD, from.toString(), order, page, size, args);
     }
 
     @GetMapping("/products/{id}")

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BatteryCharging, Flashlight, Lightbulb, Package, PlugZap, Radio, SlidersHorizontal, Smartphone, Star } from "lucide-react";
+import { BatteryCharging, Flashlight, Headphones, Lightbulb, Package, PlugZap, Radio, SlidersHorizontal, Smartphone, Star } from "lucide-react";
 import { cn } from "../lib/cn";
 import { productImageFor } from "../data/images";
 
@@ -11,6 +11,7 @@ const RULES = [
   [/multi.?socket|plug|extension/i, PlugZap],
   [/radio|fm|am\//i, Radio],
   [/power ?bank|charger|battery|cable|adapter/i, BatteryCharging],
+  [/earbud|headphone|earphone|headset/i, Headphones],
 ];
 
 function iconFor(product) {

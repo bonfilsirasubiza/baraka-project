@@ -34,9 +34,9 @@ import rw.baraka.common.FileStore;
 @RequestMapping("/api/v1/service-requests")
 public class ServiceRequestController {
     private static final Map<String, List<String>> NEXT = Map.of(
-            "SUBMITTED", List.of("UNDER_REVIEW", "REJECTED", "CANCELLED"),
-            "UNDER_REVIEW", List.of("AWAITING_CUSTOMER", "PROCESSING", "REJECTED", "CANCELLED"),
-            "AWAITING_CUSTOMER", List.of("UNDER_REVIEW", "PROCESSING", "CANCELLED"),
+            "SUBMITTED", List.of("UNDER_REVIEW", "COMPLETED", "REJECTED", "CANCELLED"),
+            "UNDER_REVIEW", List.of("AWAITING_CUSTOMER", "PROCESSING", "COMPLETED", "REJECTED", "CANCELLED"),
+            "AWAITING_CUSTOMER", List.of("UNDER_REVIEW", "PROCESSING", "COMPLETED", "CANCELLED"),
             "PROCESSING", List.of("AWAITING_CUSTOMER", "COMPLETED", "REJECTED"));
 
     public record NewRequest(long serviceId, @NotBlank @Size(max = 4000) String details) {
@@ -67,13 +67,23 @@ public class ServiceRequestController {
     /** Customers see their own; staff see unassigned work and their own assignments. */
     @GetMapping
     public ApiResponse<List<Map<String, Object>>> list(@AuthenticationPrincipal AuthUser user) {
-        String sql = "SELECT s.id,s.reference,d.name AS service,s.status,s.charge,s.paid,s.assigned_to,s.created_at FROM service_requests s "
-                + "JOIN digital_services d ON d.id=s.service_id ";
+        String sql = "SELECT s.id,s.reference,d.name AS service,s.status,s.charge,s.paid,s.assigned_to,s.created_at,"
+                + "u.full_name AS customer,au.full_name AS assigned_name FROM service_requests s "
+                + "JOIN digital_services d ON d.id=s.service_id JOIN users u ON u.id=s.customer_id LEFT JOIN users au ON au.id=s.assigned_to ";
         if (user.can("SERVICE_REQUEST_HANDLE")) {
             return ApiResponse.ok(db.list(sql + "WHERE ? OR s.assigned_to IS NULL OR s.assigned_to=? OR s.customer_id=? ORDER BY s.id DESC LIMIT 200",
                     user.can("USER_MANAGE"), user.id(), user.id()));
         }
         return ApiResponse.ok(db.list(sql + "WHERE s.customer_id=? ORDER BY s.id DESC LIMIT 200", user.id()));
+    }
+
+    /** Staff who can be assigned to a service request. */
+    @GetMapping("/assignable-staff")
+    @PreAuthorize("hasAuthority('SERVICE_REQUEST_HANDLE')")
+    public ApiResponse<List<Map<String, Object>>> assignableStaff() {
+        return ApiResponse.ok(db.list("SELECT DISTINCT u.id,u.full_name,u.email FROM users u "
+                + "JOIN user_roles ur ON ur.user_id=u.id JOIN role_permissions rp ON rp.role_id=ur.role_id "
+                + "WHERE rp.permission='SERVICE_REQUEST_HANDLE' AND u.status='ACTIVE' ORDER BY u.full_name"));
     }
 
     @GetMapping("/{id}")
@@ -129,7 +139,13 @@ public class ServiceRequestController {
             db.update("UPDATE service_requests SET status=?, updated_at=now() WHERE id=?", m.status(), id);
             db.call("SELECT notify_user(?, ?, ?)", r.get("customerId"), "Service request " + r.get("reference"), "Status: " + m.status().replace('_', ' '));
         }
-        if (m.assignedTo() != null) db.update("UPDATE service_requests SET assigned_to=? WHERE id=?", m.assignedTo(), id);
+        if (m.assignedTo() != null) {
+            Long ok = db.value(Long.class, "SELECT count(*) FROM users u JOIN user_roles ur ON ur.user_id=u.id "
+                    + "JOIN role_permissions rp ON rp.role_id=ur.role_id AND rp.permission='SERVICE_REQUEST_HANDLE' "
+                    + "WHERE u.id=? AND u.status='ACTIVE'", m.assignedTo());
+            if (ok == null || ok == 0) throw ApiException.bad("That user cannot be assigned service requests");
+            db.update("UPDATE service_requests SET assigned_to=? WHERE id=?", m.assignedTo(), id);
+        }
         if (m.charge() != null) db.update("UPDATE service_requests SET charge=? WHERE id=?", m.charge(), id);
         if (m.paid() != null) {
             if (!user.can("PAYMENT_RECORD") && !user.can("USER_MANAGE")) throw ApiException.forbidden();

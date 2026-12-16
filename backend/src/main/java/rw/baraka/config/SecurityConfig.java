@@ -50,9 +50,20 @@ public class SecurityConfig {
     }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origins}") String origins) {
+    CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origins:}") String origins) {
+        // Strict by default: production gives an explicit list of full http(s) origins. No wildcard.
+        List<String> allowed = origins == null ? List.of() : Arrays.stream(origins.split(","))
+                .map(String::trim).filter(s -> !s.isEmpty()).toList();
+        if (allowed.isEmpty()) {
+            throw new IllegalStateException("CORS_ORIGINS must list the allowed website origins, for example https://shop.example.rw");
+        }
+        for (String origin : allowed) {
+            if (!origin.matches("https?://[^/\\s*]+")) {
+                throw new IllegalStateException("CORS_ORIGINS entry is not a plain http(s) origin: " + origin);
+            }
+        }
         CorsConfiguration c = new CorsConfiguration();
-        c.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).toList());
+        c.setAllowedOrigins(allowed);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
         c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
         c.setAllowCredentials(true);

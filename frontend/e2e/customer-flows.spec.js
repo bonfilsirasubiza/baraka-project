@@ -137,11 +137,11 @@ test.describe("customer storefront", () => {
     // Step 2: delivery zone and Rwandan address cascade.
     await expect(page.getByRole("heading", { name: "2. Delivery" })).toBeVisible();
     await page.locator("#zoneId").selectOption("1");
-    await page.locator("#province").selectOption("Southern");
-    await page.locator("#district").selectOption("Huye");
-    await page.locator("#sector").selectOption("Ngoma");
-    await page.locator("#address").fill("KG 11 Ave, near Huye market");
-    await expect(page.getByText(/Delivery to Huye costs RWF 1,500/)).toBeVisible();
+    await page.locator("#province").selectOption("Kigali");
+    await page.locator("#district").selectOption("Gasabo");
+    await page.locator("#sector").selectOption("Kimironko");
+    await page.locator("#address").fill("KG 11 Ave, near Kimironko market");
+    await expect(page.getByText(/Delivery to Kigali city costs RWF 1,500/)).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Step 3: payment method for a cash-on-delivery zone.
@@ -152,7 +152,7 @@ test.describe("customer storefront", () => {
     // Step 4: review, accept terms and place the order.
     await expect(page.getByRole("heading", { name: "4. Review and confirm" })).toBeVisible();
     await expect(page.getByText(`${CUSTOMER.fullName} · ${CUSTOMER.phone}`)).toBeVisible();
-    await expect(page.getByText(/Ngoma sector, Huye district, Southern province \(Huye\)/)).toBeVisible();
+    await expect(page.getByText(/Kimironko sector, Gasabo district, Kigali province \(Kigali city\)/)).toBeVisible();
     await page.getByRole("checkbox", { name: /I confirm my contact and delivery details/ }).check();
     await page.getByRole("button", { name: /Place order · RWF 166,500/ }).click();
 
@@ -172,7 +172,7 @@ test.describe("customer storefront", () => {
       coupon: null,
       items: [{ productId: 1, quantity: 1 }],
     });
-    expect(mock.checkoutBodies[0].address).toContain("Ngoma sector");
+    expect(mock.checkoutBodies[0].address).toContain("Kimironko sector");
     expect(mock.checkoutKeys[0]).not.toBe("");
     expect(mock.unhandled).toEqual([]);
   });

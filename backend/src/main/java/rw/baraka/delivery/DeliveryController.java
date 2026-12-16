@@ -40,7 +40,7 @@ public class DeliveryController {
     @PreAuthorize("hasAuthority('DELIVERY_ASSIGN')")
     public ApiResponse<Map<String, Object>> all() {
         return ApiResponse.ok(Map.of(
-                "deliveries", db.list("SELECT d.id,o.number,o.contact_name,o.address,z.name AS zone,d.status,d.attempts,o.delivery_fee,u.full_name AS agent,d.proof_note,d.created_at "
+                "deliveries", db.list("SELECT d.id,o.id AS order_id,o.number,o.contact_name,o.address,z.name AS zone,d.status,o.status AS order_status,d.attempts,o.delivery_fee,u.full_name AS agent,d.proof_note,d.created_at "
                         + "FROM deliveries d JOIN orders o ON o.id=d.order_id JOIN delivery_zones z ON z.id=o.zone_id LEFT JOIN users u ON u.id=d.agent_id ORDER BY d.id DESC LIMIT 200"),
                 "agents", db.list("SELECT u.id,u.full_name FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id "
                         + "WHERE r.code='DELIVERY_AGENT' AND u.status='ACTIVE' ORDER BY u.full_name")));

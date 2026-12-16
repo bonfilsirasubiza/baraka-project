@@ -53,6 +53,7 @@ public class ReportController {
         REPORTS.put("categories", new Report("FINANCE_READ", true, "SELECT c.name,sum(i.quantity-i.returned_qty) AS units,sum(i.unit_price*i.quantity-i.discount) AS sales FROM order_items i JOIN products p ON p.id=i.product_id JOIN categories c ON c.id=p.category_id JOIN invoices v ON v.order_id=i.order_id JOIN orders o ON o.id=i.order_id WHERE o.status<>'CANCELLED' AND (v.issued_at" + DAY + " GROUP BY c.name ORDER BY sales DESC"));
         REPORTS.put("stock", new Report("REPORT_EXPORT", false, "SELECT p.sku,p.name,w.name AS warehouse,b.on_hand,b.reserved,b.avg_cost,b.on_hand*b.avg_cost AS value FROM inventory_balances b JOIN products p ON p.id=b.product_id JOIN warehouses w ON w.id=b.warehouse_id ORDER BY p.name"));
         REPORTS.put("stock-movements", new Report("REPORT_EXPORT", true, "SELECT m.created_at,p.name,w.name AS warehouse,m.type,m.quantity,m.reason,m.reference FROM stock_movements m JOIN products p ON p.id=m.product_id JOIN warehouses w ON w.id=m.warehouse_id WHERE (m.created_at" + DAY + " ORDER BY m.id"));
+        REPORTS.put("stock-flow", new Report("REPORT_EXPORT", true, "SELECT p.sku,p.name,coalesce(sum(m.quantity) FILTER (WHERE m.quantity>0),0) AS stock_in,coalesce(-sum(m.quantity) FILTER (WHERE m.quantity<0),0) AS stock_out,coalesce((SELECT sum(b.on_hand) FROM inventory_balances b WHERE b.product_id=p.id),0) AS balance FROM products p LEFT JOIN stock_movements m ON m.product_id=p.id AND (m.created_at" + DAY + " GROUP BY p.id,p.sku,p.name ORDER BY p.name"));
         REPORTS.put("suppliers", new Report("SUPPLIER_MANAGE", false, "SELECT s.name,count(po.id) AS orders,coalesce(sum(po.received_qty*po.unit_cost),0) AS received_value,coalesce(sum(po.received_qty*po.unit_cost-po.paid_amount),0) AS outstanding FROM suppliers s LEFT JOIN purchase_orders po ON po.supplier_id=s.id GROUP BY s.id,s.name ORDER BY s.name"));
         REPORTS.put("customers", new Report("USER_MANAGE", false, "SELECT u.full_name,u.email,count(o.id) AS orders,coalesce(sum(o.total) FILTER (WHERE o.payment_status='PAID'),0) AS paid_total FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id AND r.code='CUSTOMER' LEFT JOIN orders o ON o.customer_id=u.id GROUP BY u.id ORDER BY paid_total DESC LIMIT 1000"));
         REPORTS.put("deliveries", new Report("DELIVERY_ASSIGN", true, "SELECT u.full_name AS agent,d.status,count(*) AS jobs,round(avg(extract(epoch FROM d.delivered_at-d.assigned_at)/60)) AS avg_minutes FROM deliveries d LEFT JOIN users u ON u.id=d.agent_id WHERE (d.created_at" + DAY + " GROUP BY 1,2 ORDER BY 1,2"));
@@ -85,12 +86,33 @@ public class ReportController {
         }
         if (user.can("DELIVERY_ASSIGN")) counts.put("activeDeliveries", count("SELECT count(*) FROM deliveries WHERE status NOT IN('DELIVERED','CANCELLED')"));
         if (user.can("SERVICE_REQUEST_HANDLE")) counts.put("pendingServiceRequests", count("SELECT count(*) FROM service_requests WHERE status NOT IN('COMPLETED','REJECTED','CANCELLED')"));
+        if (user.can("SUPPORT_HANDLE")) counts.put("openTickets", count("SELECT count(*) FROM support_tickets WHERE status IN('OPEN','IN_PROGRESS')"));
         out.put("counts", counts);
+        LocalDate today = LocalDate.now(clock);
         if (user.can("FINANCE_READ")) {
-            LocalDate today = LocalDate.now(clock);
             out.put("month", db.list(REPORTS.get("finance").sql(), today.withDayOfMonth(1).toString(), today.toString()));
             out.put("inventoryValue", db.value(java.math.BigDecimal.class, "SELECT coalesce(sum(on_hand*avg_cost),0) FROM inventory_balances"));
             out.put("trend", db.list(REPORTS.get("sales").sql(), today.minusDays(29).toString(), today.toString()));
+        }
+        if (user.isSuperAdmin()) {
+            Map<String, Object> cards = new LinkedHashMap<>();
+            cards.put("todaySales", db.value(java.math.BigDecimal.class, "SELECT coalesce(sum(o.total),0) FROM orders o JOIN invoices i ON i.order_id=o.id "
+                    + "WHERE o.status<>'CANCELLED' AND (i.issued_at AT TIME ZONE 'Africa/Kigali')::date=?::date", today.toString()));
+            cards.put("todayOrders", count("SELECT count(*) FROM orders WHERE (created_at AT TIME ZONE 'Africa/Kigali')::date=?::date", today.toString()));
+            cards.put("serviceRequests", count("SELECT count(*) FROM service_requests WHERE status NOT IN('COMPLETED','REJECTED','CANCELLED')"));
+            cards.put("lowStock", count("SELECT count(*) FROM products p WHERE p.active AND (SELECT coalesce(sum(on_hand-reserved),0) FROM inventory_balances b WHERE b.product_id=p.id)<=p.min_stock"));
+            cards.put("newCustomers", count("SELECT count(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN users u ON u.id=ur.user_id "
+                    + "WHERE r.code='CUSTOMER' AND (u.created_at AT TIME ZONE 'Africa/Kigali')::date=?::date", today.toString()));
+            cards.put("openTickets", count("SELECT count(*) FROM support_tickets WHERE status IN('OPEN','IN_PROGRESS')"));
+            out.put("cards", cards);
+            out.put("ordersByStatus", db.list("SELECT status,count(*) AS count FROM orders GROUP BY status ORDER BY count DESC, status"));
+            out.put("topProducts", db.list("SELECT p.name,sum(i.quantity-i.returned_qty) AS units,sum(i.unit_price*i.quantity-i.discount) AS revenue "
+                    + "FROM order_items i JOIN orders o ON o.id=i.order_id JOIN products p ON p.id=i.product_id WHERE o.status<>'CANCELLED' "
+                    + "AND o.created_at>=now()-interval '30 days' GROUP BY p.id,p.name ORDER BY revenue DESC LIMIT 5"));
+            out.put("topServices", db.list("SELECT d.name,count(*) AS requests,coalesce(sum(s.charge),0) AS charges FROM service_requests s "
+                    + "JOIN digital_services d ON d.id=s.service_id GROUP BY d.id,d.name ORDER BY requests DESC, d.name LIMIT 5"));
+            out.put("recentActivity", db.list("SELECT a.created_at,u.email AS actor,a.action,a.entity,a.entity_id FROM audit_logs a "
+                    + "LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 12"));
         }
         return ApiResponse.ok(out);
     }
@@ -120,8 +142,9 @@ public class ReportController {
         };
     }
 
-    private long count(String sql) {
-        return db.value(Long.class, sql);
+    private long count(String sql, Object... args) {
+        Long v = db.value(Long.class, sql, args);
+        return v == null ? 0 : v;
     }
 
     private static ResponseEntity<byte[]> file(byte[] body, String type, String name) {

@@ -77,7 +77,7 @@ export default function Home() {
 
   const catalogueQ = useApi("/products", { size: 24 }, { staleTime: 60_000 });
 
-  const catalogue = catalogueQ.data?.items || [];
+  const catalogue = useMemo(() => catalogueQ.data?.items || [], [catalogueQ.data]);
 
   /* Category chips: only kept categories present in the store data. */
   const chips = useMemo(() => {

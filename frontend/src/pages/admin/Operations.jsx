@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Plus, Search, ShoppingCart, X } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Download, Plus, Search, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
-import { api, useApi, useAction } from "../../lib/api";
+import { api, download, useApi, useAction } from "../../lib/api";
 import { adminApi, deliveryApi } from "../../services";
 import { money, when, words } from "../../lib/format";
 import { useAuth } from "../../lib/auth";
@@ -168,41 +168,78 @@ export function Inventory() {
   const { can } = useAuth();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [productId, setProductId] = useState("");
   const [modal, setModal] = useState(null);
-  const q = useApi("/admin/inventory", { q: search, page }, { placeholderData: (p) => p });
+  const [alertFor, setAlertFor] = useState(null);
+  const [threshold, setThreshold] = useState("");
+  const q = useApi("/admin/inventory", { q: search, page, productId: productId ? Number(productId) : 0 }, { placeholderData: (p) => p });
   const act = useAction(({ url, body }) => api.post(`/admin/inventory/${url}`, body), () => { setModal(null); toast.success("Saved"); });
+  const saveAlert = useAction(({ id, minStock }) => api.put(`/admin/resources/products/${id}`, { minStock }), () => { setAlertFor(null); toast.success("Low-stock alert level updated"); });
+  const exportCsv = async () => {
+    try { await download("/admin/inventory/export.csv", "stock.csv", { q: search }); toast.success("Stock exported to CSV"); }
+    catch { toast.error("Could not export stock"); }
+  };
   return (
     <Query q={q} skeleton={<Loading label="Loading inventory" />}>
       {(d) => {
         const product = { name: "productId", type: "select", numeric: true, required: true, label: "Product", options: d.products.map((p) => ({ value: String(p.id), label: `${p.name} (${p.sku})` })) };
         const wh = (name, label) => ({ name, type: "select", numeric: true, required: true, label, options: d.warehouses.map((w) => ({ value: String(w.id), label: w.name })) });
         const qty = { name: "quantity", type: "number", required: true, min: 1, label: "Quantity" };
-        const reason = { name: "reason", required: true, wide: true, label: "Reason / note" };
+        const reason = { name: "reason", required: true, wide: true, label: "Note / reason" };
+        const dateField = { name: "date", type: "date", label: "Date (optional, default today)" };
         const forms = {
-          "stock-in": { title: "Stock in", perm: "STOCK_IN", icon: ArrowDownToLine, fields: [product, wh("warehouseId", "Warehouse"), qty, { name: "unitCost", type: "number", required: true, min: 1, label: "Unit cost (RWF)" }, { name: "reference", label: "Supplier invoice reference" }, { name: "serialNumbers", label: "Serial numbers (optional)" }, reason] },
-          "stock-out": { title: "Stock out", perm: "STOCK_OUT", icon: ArrowUpFromLine, fields: [product, wh("warehouseId", "Warehouse"), qty, { name: "type", type: "select", required: true, label: "Type", options: [["DAMAGE", "Damage"], ["INTERNAL_USE", "Internal use"], ["ADJUSTMENT", "Adjustment"]].map(([v, l]) => ({ value: v, label: l })) }, reason] },
+          "stock-in": { title: "Stock in", perm: "STOCK_IN", icon: ArrowDownToLine, fields: [product, wh("warehouseId", "Warehouse"), qty,
+            { name: "unitCost", type: "number", required: true, min: 1, label: "Unit cost (RWF)" },
+            { name: "supplierId", type: "select", numeric: true, required: true, label: "Supplier", options: (d.suppliers ?? []).map((s) => ({ value: String(s.id), label: s.name })) },
+            { name: "reference", label: "Supplier invoice reference" }, { name: "serialNumbers", label: "Serial numbers (optional)" }, dateField, reason] },
+          "stock-out": { title: "Stock out", perm: "STOCK_OUT", icon: ArrowUpFromLine, fields: [product, wh("warehouseId", "Warehouse"), qty,
+            { name: "type", type: "select", required: true, label: "Type", options: [
+              { value: "DAMAGE", label: "Damage" }, { value: "INTERNAL_USE", label: "Manual removal / internal use" },
+              { value: "RETURN", label: "Return to supplier" }, { value: "ADJUSTMENT", label: "Stock correction" },
+            ] }, dateField, reason] },
           transfers: { title: "Request transfer", perm: "STOCK_OUT", icon: ClipboardCheck, fields: [product, wh("fromWarehouse", "From warehouse"), wh("toWarehouse", "To warehouse"), qty] },
-          reconcile: { title: "Stock count", perm: "STOCK_TRANSFER_APPROVE", icon: ClipboardCheck, fields: [product, wh("warehouseId", "Warehouse"), { name: "counted", type: "number", required: true, label: "Counted quantity" }, reason] },
+          reconcile: { title: "Stock count", perm: "STOCK_TRANSFER_APPROVE", icon: ClipboardCheck, fields: [product, wh("warehouseId", "Warehouse"), { name: "counted", type: "number", required: true, min: 0, label: "Counted quantity" }, reason] },
         };
         const low = d.balances.items.filter((r) => r.low).length;
+        const out = d.balances.items.filter((r) => r.outOfStock).length;
         return (
           <>
-            <PageHeader eyebrow="Operations" title="Inventory" subtitle="Live stock balances, transfers and movements.">
+            <PageHeader eyebrow="Operations" title="Inventory" subtitle="Live stock levels, stock in, stock out, movements and low-stock alerts.">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
                 <input className="input w-48 pl-9" aria-label="Search stock" placeholder="Search product or SKU" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
               </div>
+              <button type="button" className="btn-outline btn-sm" onClick={exportCsv}><Download className="h-4 w-4" />Export CSV</button>
               {Object.entries(forms).map(([k, f]) => can(f.perm) && <button key={k} type="button" className="btn-primary btn-sm" onClick={() => { act.reset(); setModal(k); }}><f.icon className="h-4 w-4" />{f.title}</button>)}
             </PageHeader>
-            {low > 0 && <p className="mb-3 flex items-center gap-2 rounded-control border border-danger/30 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"><AlertTriangle className="h-4 w-4" />{low} product{low === 1 ? "" : "s"} at or below low-stock level.</p>}
+            {(low > 0 || out > 0) && <p className="mb-3 flex flex-wrap items-center gap-2 rounded-control border border-danger/30 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"><AlertTriangle className="h-4 w-4" />{low} product{low === 1 ? "" : "s"} at or below the low-stock alert level{out > 0 ? `, ${out} out of stock` : ""}.</p>}
             <Alert action={act} />
+            <Alert action={saveAlert} />
             <h2 className="h2">Stock on hand</h2>
             <Table rows={d.balances.items} empty="No stock recorded yet. Use Stock in." columns={[
               { key: "sku", label: "SKU", render: (r) => <span className="font-mono text-xs">{r.sku}</span> }, { key: "name", label: "Product", render: (r) => <span className="font-semibold">{r.name}</span> }, { key: "warehouse", label: "Warehouse" },
-              { key: "onHand", label: "On hand" }, { key: "reserved", label: "Reserved" },
-              { key: "available", label: "Available", render: (r) => r.low ? <Badge value={`${r.available} · low stock`} tone="red" /> : <strong>{r.available}</strong> },
+              { key: "onHand", label: "On hand" }, { key: "reserved", label: "Reserved" }, { key: "minStock", label: "Alert level" },
+              { key: "available", label: "Available", render: (r) => r.outOfStock ? <Badge value="OUT OF STOCK" tone="red" /> : r.low ? <Badge value={`${r.available} · low stock`} tone="red" /> : <strong>{r.available}</strong> },
+              { key: "actions", label: "", render: (r) => can("PRODUCT_UPDATE") && <button type="button" className="btn-outline btn-sm" onClick={() => { saveAlert.reset(); setThreshold(String(r.minStock ?? 0)); setAlertFor(r); }}>Set alert</button> },
             ]} />
             <Pager data={d.balances} page={page} setPage={setPage} />
+
+            <div className="mt-8 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="h2 mb-1">Movement history</h2>
+                <p className="text-xs text-ink-muted">Date, type, quantity and user for each stock movement.</p>
+              </div>
+              <label className="text-xs font-semibold text-ink-muted">Filter by product
+                <select className="input mt-1 block w-64" aria-label="Filter movements by product" value={productId} onChange={(e) => setProductId(e.target.value)}>
+                  <option value="">All products</option>
+                  {d.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <Table rows={d.movements} empty="No movements for this product." columns={[
+              { key: "createdAt", label: "When", render: (m) => <span className="whitespace-nowrap text-xs">{when(m.createdAt)}</span> }, { key: "name", label: "Product" }, { key: "warehouse", label: "Warehouse" },
+              { key: "type", label: "Type", render: (m) => <Badge value={m.type} tone={m.quantity < 0 ? "red" : "green"} /> }, { key: "quantity", label: "Qty" }, { key: "reason", label: "Reason" }, { key: "byUser", label: "By" },
+            ]} />
 
             <h2 className="h2 mt-8">Transfers</h2>
             <Table rows={d.transfers} empty="No transfers." columns={[
@@ -216,15 +253,20 @@ export function Inventory() {
               ) },
             ]} />
 
-            <h2 className="h2 mt-8">Recent movements</h2>
-            <Table rows={d.movements} empty="No movements." columns={[
-              { key: "createdAt", label: "When", render: (m) => <span className="whitespace-nowrap text-xs">{when(m.createdAt)}</span> }, { key: "name", label: "Product" }, { key: "warehouse", label: "Warehouse" },
-              { key: "type", label: "Type", render: (m) => <Badge value={m.type} tone={m.quantity < 0 ? "red" : "green"} /> }, { key: "quantity", label: "Qty" }, { key: "reason", label: "Reason" }, { key: "byUser", label: "By" },
-            ]} />
-
             {modal && (
               <Modal title={forms[modal].title} onClose={() => setModal(null)}>
-                <Form fields={forms[modal].fields} action={act} submitLabel={forms[modal].title} onSubmit={(body) => act.mutate({ url: modal, body })} />
+                <Form key={modal} fields={forms[modal].fields} action={act} submitLabel={forms[modal].title} onSubmit={(body) => act.mutate({ url: modal, body })} />
+              </Modal>
+            )}
+            {alertFor && (
+              <Modal title={`Low-stock alert level: ${alertFor.name}`} onClose={() => setAlertFor(null)} size="sm">
+                <p className="mb-3 text-sm text-ink-muted">The product is marked "low stock" when available stock is at or below this number.</p>
+                <label className="label" htmlFor="alert-threshold">Alert level (units)</label>
+                <input id="alert-threshold" type="number" min="0" className="input" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+                <div className="mt-4 flex justify-end gap-2">
+                  <button type="button" className="btn-outline btn-sm" onClick={() => setAlertFor(null)}>Cancel</button>
+                  <button type="button" className="btn-primary btn-sm" disabled={saveAlert.isPending || threshold === "" || Number(threshold) < 0} onClick={() => saveAlert.mutate({ id: alertFor.productId, minStock: Number(threshold) })}>Save alert level</button>
+                </div>
               </Modal>
             )}
           </>
@@ -235,26 +277,48 @@ export function Inventory() {
 }
 
 export function Deliveries() {
+  const { can } = useAuth();
   const q = useApi("/admin/deliveries");
-  const assign = useAction(({ id, agentId }) => deliveryApi.assign(id, agentId));
+  const assign = useAction(({ id, agentId }) => deliveryApi.assign(id, agentId), () => toast.success("Delivery assigned"));
+  const cancel = useAction((orderId) => api.post(`/orders/${orderId}/cancel`), () => { setCancelRow(null); toast.success("Delivery cancelled"); });
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [cancelRow, setCancelRow] = useState(null);
+  const rows = (q.data?.deliveries ?? []).filter((r) => (!status || r.status === status)
+    && (!search.trim() || `${r.number} ${r.contactName} ${r.agent ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())));
   return (
     <>
-      <PageHeader eyebrow="Logistics" title="Deliveries" subtitle="Assign riders and follow every delivery." />
+      <PageHeader eyebrow="Logistics" title="Deliveries" subtitle="Assign riders, follow every delivery and cancel when needed." />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <div className="relative min-w-52 flex-1 max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <input className="input pl-9" aria-label="Search deliveries" placeholder="Search order, recipient or agent" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <select className="input w-44" aria-label="Filter delivery status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {["PENDING", "ASSIGNED", "ACCEPTED", "COLLECTED", "IN_TRANSIT", "DELIVERED", "FAILED", "CANCELLED"].map((s) => <option key={s} value={s}>{words(s)}</option>)}
+        </select>
+        <span className="self-center text-xs text-ink-muted">{rows.length} deliver{rows.length === 1 ? "y" : "ies"}</span>
+      </div>
       <Alert action={assign} />
+      <Alert action={cancel} />
       <Query q={q} skeleton={<Loading label="Loading deliveries" />}>
         {(d) => (
-          <Table rows={d.deliveries} empty="No deliveries yet." columns={[
+          <Table rows={rows} empty={d.deliveries.length === 0 ? "No deliveries yet." : "No deliveries match this filter."} columns={[
             { key: "number", label: "Order" }, { key: "contactName", label: "Recipient" }, { key: "zone", label: "Zone" }, { key: "address", label: "Address" },
             { key: "status", label: "Status", render: (r) => <Badge value={r.status} /> }, { key: "attempts", label: "Attempts" }, { key: "proofNote", label: "Note", render: (r) => r.proofNote ? <span className="text-xs text-ink-muted">{r.proofNote}</span> : "—" },
             { key: "agent", label: "Agent", render: (r) => (["PENDING", "ASSIGNED", "FAILED"].includes(r.status)
-              ? <select className="input min-w-40" aria-label={`Assign agent for ${r.number}`} value="" onChange={(e) => assign.mutate({ id: r.id, agentId: Number(e.target.value) })}>
+              ? <select className="input min-w-40" aria-label={`Assign agent for ${r.number}`} value="" onChange={(e) => e.target.value && assign.mutate({ id: r.id, agentId: Number(e.target.value) })}>
                 <option value="">{r.agent ?? "Assign agent…"}</option>{d.agents.map((a) => <option key={a.id} value={a.id}>{a.fullName}</option>)}
               </select>
               : <span className="font-semibold">{r.agent}</span>) },
+            { key: "actions", label: "Actions", render: (r) => can("ORDER_MANAGE") && !["DELIVERED", "CANCELLED", "FAILED"].includes(r.status) && ["PENDING", "CONFIRMED", "PROCESSING", "DISPATCHED"].includes(r.orderStatus)
+              ? <button type="button" className="btn-danger btn-sm" onClick={() => setCancelRow(r)}>Cancel delivery</button> : null },
           ]} />
         )}
       </Query>
+      <ConfirmDialog open={!!cancelRow} title={`Cancel delivery for ${cancelRow?.number ?? ""}?`} message="The order is cancelled, reserved stock is released and the customer is notified. This cannot be undone." confirmLabel="Cancel delivery" busy={cancel.isPending}
+        onClose={() => setCancelRow(null)} onConfirm={() => cancel.mutate(cancelRow.orderId)} />
     </>
   );
 }
-

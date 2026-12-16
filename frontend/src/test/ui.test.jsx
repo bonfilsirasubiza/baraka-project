@@ -56,9 +56,9 @@ describe("compare list", () => {
 
 describe("Rwanda administrative data", () => {
   it("cascades province to district to sector", () => {
-    expect(provinces).toContain("Southern");
-    expect(districtsOf("Southern")).toContain("Huye");
-    expect(sectorsOf("Southern", "Huye")).toContain("Ngoma");
+    expect(provinces).toContain("Kigali");
+    expect(districtsOf("Kigali")).toContain("Gasabo");
+    expect(sectorsOf("Kigali", "Gasabo")).toContain("Kimironko");
     expect(provinceOfDistrict("Gasabo")).toBe("Kigali");
     expect(provinceOfDistrict("Nowhere")).toBe("");
   });

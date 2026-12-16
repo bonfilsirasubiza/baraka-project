@@ -237,13 +237,30 @@ function Ticket({ id, onClose }) {
 export function Tickets() {
   const q = useApi("/tickets");
   const [open, setOpen] = useState(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const all = q.data ?? [];
+  const rows = all.filter((r) => (!status || r.status === status)
+    && (!search.trim() || `${r.subject} ${r.customer ?? ""} ${r.customerEmail ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())));
   return (
     <>
       <PageHeader eyebrow="Customer care" title="Support tickets" subtitle="Read, reply and resolve customer conversations." />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <div className="relative min-w-52 flex-1 max-w-xs">
+          <AlertCircle className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <input className="input pl-9" aria-label="Search support tickets" placeholder="Search subject or customer" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <select className="input w-44" aria-label="Filter ticket status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => <option key={s} value={s}>{s === "IN_PROGRESS" ? "In progress" : s[0] + s.slice(1).toLowerCase()}</option>)}
+        </select>
+        <span className="self-center text-xs text-ink-muted">{rows.length} ticket{rows.length === 1 ? "" : "s"}</span>
+      </div>
       <Query q={q} skeleton={<Loading label="Loading tickets" />}>
-        {(rows) => (
+        {(list) => rows.length === 0 ? <Empty message={list.length === 0 ? "No support tickets yet." : "No tickets match this filter."} /> : (
           <Table rows={rows} empty="No support tickets yet." columns={[
             { key: "subject", label: "Subject", render: (r) => <button type="button" className="text-left font-semibold text-brand hover:underline" onClick={() => setOpen(r.id)}>{r.subject}</button> },
+            { key: "customer", label: "Customer", render: (r) => <span className="text-xs">{r.customer ?? "—"}</span> },
             { key: "status", label: "Status", render: (r) => <Badge value={r.status} /> },
             { key: "priority", label: "Priority" },
             { key: "slaDueAt", label: "Reply due", render: (r) => when(r.slaDueAt) },
